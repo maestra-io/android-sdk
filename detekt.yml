@@ -1,0 +1,39 @@
+config:
+  validation: true
+  excludes: "maestra.*,maestra>.*>.*"
+
+comments:
+  active: false
+
+complexity:
+  active: false
+
+coroutines:
+  active: false
+
+empty-blocks:
+  active: false
+
+exceptions:
+  active: false
+
+naming:
+  active: false
+
+performance:
+  active: false
+
+potential-bugs:
+  active: false
+
+style:
+  active: false
+
+maestra:
+  active: true
+  GsonMissingSerializedName:
+    active: true
+  UnjustifiedReflection:
+    active: true
+  RuntimeTypeAdapterSubtypeWithoutLabel:
+    active: true

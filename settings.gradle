@@ -1,0 +1,10 @@
+include ':sdk'
+include ':detekt-rules'
+include ':maestra-firebase'
+include ':maestra-firebase-starter'
+include ':maestra-sdk-starter-core'
+include ':maestra-embedded-compose'
+include ':maestra-common'
+rootProject.name = "AndroidSdk"
+
+project(':maestra-common').projectDir = new File(rootDir, 'kmp-common-sdk/maestra-common/')

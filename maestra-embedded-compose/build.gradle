@@ -1,0 +1,41 @@
+apply from: "../modulesCommon.gradle"
+
+android {
+    namespace 'io.maestra.mobile_sdk.embedded.compose'
+
+    buildFeatures {
+        buildConfig = true
+        compose true
+    }
+
+    composeOptions {
+        kotlinCompilerExtensionVersion libs.versions.compose.compiler.get()
+    }
+
+    testOptions {
+        unitTests.includeAndroidResources = true
+    }
+}
+
+def useLocalMaestraCommon = providers.gradleProperty("USE_LOCAL_MAESTRA_COMMON").map { it.toBoolean() }.getOrElse(false)
+
+dependencies {
+    api project(path: ':sdk')
+    if (useLocalMaestraCommon) {
+        compileOnly project(path: ':maestra-common')
+    } else {
+        compileOnly "io.maestra:maestra-common:$SDK_VERSION_NAME"
+    }
+
+    implementation platform(libs.compose.bom)
+    implementation libs.compose.ui
+    implementation libs.compose.foundation.layout
+    implementation libs.compose.animation.core
+    implementation libs.androidx.lifecycle.runtime
+
+    // Test dependencies
+    testImplementation libs.bundles.test
+    testImplementation platform(libs.compose.bom)
+    testImplementation libs.compose.ui.test.junit4
+    testImplementation libs.compose.ui.test.manifest
+}
