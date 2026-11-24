@@ -84,6 +84,13 @@ mavenPublishing {
         name = ARTIFACT_NAME
         description = 'Android Maestra SDK'
         url = 'https://github.com/maestra-io/android-sdk'
+        licenses {
+            license {
+                name = 'Maestra SDK License'
+                url = 'https://github.com/maestra-io/android-sdk/blob/main/LICENSE'
+                distribution = 'repo'
+            }
+        }
         developers {
             developer {
                 id = 'Maestra'
