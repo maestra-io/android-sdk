@@ -10,7 +10,7 @@ public class Ids(public val ids: Map<String, String?>) {
 
     private companion object {
 
-        private const val MAESTRA_ID_KEY = WireProtocol.IDS_PLATFORM_ID_KEY
+        private const val CUSTOMER_ID_KEY = WireProtocol.IDS_CUSTOMER_ID_KEY
     }
 
     public constructor(vararg pairs: Pair<String, String?>) : this(pairs.toMap())
@@ -20,20 +20,20 @@ public class Ids(public val ids: Map<String, String?>) {
     ) : this(*pairs.mapNotNull { pair -> pair.first?.let { Pair(it, pair.second) } }.toTypedArray())
 
     public constructor(
-        maestraId: Int,
+        customerId: Int,
         ids: Map<String, String?>
-    ) : this(HashMap<String, String?>(ids).apply { this[MAESTRA_ID_KEY] = "$maestraId" })
+    ) : this(HashMap<String, String?>(ids).apply { this[CUSTOMER_ID_KEY] = "$customerId" })
 
     public constructor(
-        maestraId: Int,
+        customerId: Int,
         vararg pairs: Pair<String, String?>
-    ) : this(HashMap<String, String?>(pairs.toMap()).apply { this[MAESTRA_ID_KEY] = "$maestraId" })
+    ) : this(HashMap<String, String?>(pairs.toMap()).apply { this[CUSTOMER_ID_KEY] = "$customerId" })
 
     public constructor(
-        maestraId: Int,
+        customerId: Int,
         vararg pairs: AndroidXPair<String, String?>
     ) : this(
-        maestraId = maestraId,
+        customerId = customerId,
         *pairs.mapNotNull { pair -> pair.first?.let { Pair(it, pair.second) } }.toTypedArray()
     )
 

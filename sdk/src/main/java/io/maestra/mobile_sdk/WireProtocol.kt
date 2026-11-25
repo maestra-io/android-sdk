@@ -6,8 +6,8 @@ package io.maestra.mobile_sdk
  */
 internal object WireProtocol {
 
-    /** Key of the platform's own entity id inside `ids` objects. */
-    const val IDS_PLATFORM_ID_KEY: String = "mindboxId"
+    /** Key of the customer id inside `ids` objects. */
+    const val IDS_CUSTOMER_ID_KEY: String = "customerId"
 
     /**
      * `type` value of a promotion created in the platform (as opposed to `external`). The backend
