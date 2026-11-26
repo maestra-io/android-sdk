@@ -11,7 +11,7 @@ internal class WireAndLegacyNamesTest {
 
     @Test
     fun `wire protocol names match the backend contract`() {
-        assertEquals("mindboxId", WireProtocol.IDS_PLATFORM_ID_KEY)
+        assertEquals("customerId", WireProtocol.IDS_CUSTOMER_ID_KEY)
         assertEquals("internal", WireProtocol.PROMOTION_TYPE_INTERNAL)
     }
 

@@ -25,18 +25,18 @@ class IdsAdapterTest {
 
     @Test
     fun `read - string ID preserved as-is`() {
-        val ids = gson.fromJson("""{"${WireProtocol.IDS_PLATFORM_ID_KEY}":"abc123"}""", Ids::class.java)
+        val ids = gson.fromJson("""{"${WireProtocol.IDS_CUSTOMER_ID_KEY}":"abc123"}""", Ids::class.java)
         assertNotNull(ids)
-        assertEquals("abc123", ids.ids[WireProtocol.IDS_PLATFORM_ID_KEY])
+        assertEquals("abc123", ids.ids[WireProtocol.IDS_CUSTOMER_ID_KEY])
     }
 
     @Test
     fun `read - integer ID read as string without dot-zero suffix`() {
         // Critical regression test: without the adapter workaround, GSON would
         // deserialise 12345 as the Double 12345.0, producing "12345.0" in the map.
-        val ids = gson.fromJson("""{"${WireProtocol.IDS_PLATFORM_ID_KEY}":12345}""", Ids::class.java)
+        val ids = gson.fromJson("""{"${WireProtocol.IDS_CUSTOMER_ID_KEY}":12345}""", Ids::class.java)
         assertNotNull(ids)
-        assertEquals("12345", ids.ids[WireProtocol.IDS_PLATFORM_ID_KEY])
+        assertEquals("12345", ids.ids[WireProtocol.IDS_CUSTOMER_ID_KEY])
     }
 
     @Test
@@ -49,11 +49,11 @@ class IdsAdapterTest {
     @Test
     fun `read - multiple IDs of mixed types`() {
         val ids = gson.fromJson(
-            """{"${WireProtocol.IDS_PLATFORM_ID_KEY}":42,"email":"user@example.com","loyaltyId":7}""",
+            """{"${WireProtocol.IDS_CUSTOMER_ID_KEY}":42,"email":"user@example.com","loyaltyId":7}""",
             Ids::class.java
         )
         assertNotNull(ids)
-        assertEquals("42", ids.ids[WireProtocol.IDS_PLATFORM_ID_KEY])
+        assertEquals("42", ids.ids[WireProtocol.IDS_CUSTOMER_ID_KEY])
         assertEquals("user@example.com", ids.ids["email"])
         assertEquals("7", ids.ids["loyaltyId"])
     }
@@ -77,9 +77,9 @@ class IdsAdapterTest {
 
     @Test
     fun `write - string ID serialized as JSON string`() {
-        val ids = Ids(WireProtocol.IDS_PLATFORM_ID_KEY to "abc123")
+        val ids = Ids(WireProtocol.IDS_CUSTOMER_ID_KEY to "abc123")
         val json = gson.toJson(ids)
-        assertTrue(json.contains(""""${WireProtocol.IDS_PLATFORM_ID_KEY}":"abc123""""))
+        assertTrue(json.contains(""""${WireProtocol.IDS_CUSTOMER_ID_KEY}":"abc123""""))
     }
 
     @Test
@@ -90,9 +90,9 @@ class IdsAdapterTest {
 
     @Test
     fun `write - multiple IDs serialized correctly`() {
-        val ids = Ids(WireProtocol.IDS_PLATFORM_ID_KEY to "42", "email" to "user@example.com")
+        val ids = Ids(WireProtocol.IDS_CUSTOMER_ID_KEY to "42", "email" to "user@example.com")
         val json = gson.toJson(ids)
-        assertTrue(json.contains(""""${WireProtocol.IDS_PLATFORM_ID_KEY}":"42""""))
+        assertTrue(json.contains(""""${WireProtocol.IDS_CUSTOMER_ID_KEY}":"42""""))
         assertTrue(json.contains(""""email":"user@example.com""""))
     }
 
@@ -100,7 +100,7 @@ class IdsAdapterTest {
     fun `write - null value in map is dropped by Gson`() {
         // GSON's nullValue() with serializeNulls=false silently drops name+null map pairs.
         // An Ids entry with a null value is absent from the serialized output.
-        val ids = Ids(mapOf(WireProtocol.IDS_PLATFORM_ID_KEY to null))
+        val ids = Ids(mapOf(WireProtocol.IDS_CUSTOMER_ID_KEY to null))
         val json = gson.toJson(ids)
         assertEquals("{}", json)
     }
@@ -112,11 +112,11 @@ class IdsAdapterTest {
     @Test
     fun `round-trip - integer ID survives serialize then deserialize`() {
         // Ids stores everything as String, so we start with a string "42".
-        val original = Ids(WireProtocol.IDS_PLATFORM_ID_KEY to "42")
+        val original = Ids(WireProtocol.IDS_CUSTOMER_ID_KEY to "42")
         val json = gson.toJson(original)
         val restored = gson.fromJson(json, Ids::class.java)
         assertNotNull(restored)
-        assertEquals("42", restored.ids[WireProtocol.IDS_PLATFORM_ID_KEY])
+        assertEquals("42", restored.ids[WireProtocol.IDS_CUSTOMER_ID_KEY])
     }
 
     @Test
