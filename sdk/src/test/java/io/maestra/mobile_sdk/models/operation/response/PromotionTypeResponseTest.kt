@@ -23,8 +23,18 @@ internal class PromotionTypeResponseTest {
     }
 
     @Test
-    fun `the former brand-named promotion type is unknown and reads as null`() {
-        assertNull(parseType("mindbox"))
+    fun `the former brand-named promotion type reads as internal`() {
+        assertEquals(PromotionTypeResponse.INTERNAL, parseType("mindbox"))
+    }
+
+    @Test
+    fun `the current brand-named promotion type reads as internal`() {
+        assertEquals(PromotionTypeResponse.INTERNAL, parseType("maestra"))
+    }
+
+    @Test
+    fun `internal promotion type is written with the new value`() {
+        assertEquals("\"internal\"", gson.toJson(PromotionTypeResponse.INTERNAL))
     }
 
     @Test
