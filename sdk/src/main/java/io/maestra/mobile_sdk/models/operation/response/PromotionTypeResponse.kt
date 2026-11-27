@@ -5,7 +5,10 @@ import com.google.gson.annotations.SerializedName
 
 public enum class PromotionTypeResponse {
 
-    @SerializedName(WireProtocol.PROMOTION_TYPE_INTERNAL)
+    @SerializedName(
+        value = WireProtocol.PROMOTION_TYPE_INTERNAL,
+        alternate = [WireProtocol.PROMOTION_TYPE_INTERNAL_LEGACY, WireProtocol.PROMOTION_TYPE_INTERNAL_ALIAS],
+    )
     INTERNAL,
 
     @SerializedName("external")
