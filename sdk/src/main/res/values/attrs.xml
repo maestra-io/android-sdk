@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <declare-styleable name="MaestraEmbeddedBlockView">
+        <attr name="maestraPlaceSystemName" format="string" />
+        <attr name="maestraTimeoutMs" format="integer" />
+        <attr name="maestraLoadingStrategy" format="enum">
+            <enum name="automatic" value="0" />
+            <enum name="placeholder" value="1" />
+            <enum name="hidden" value="2" />
+        </attr>
+        <attr name="maestraAnimatesReveal" format="boolean" />
+    </declare-styleable>
+</resources>

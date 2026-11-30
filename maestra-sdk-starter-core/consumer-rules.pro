@@ -1,0 +1,2 @@
+-keepnames class io.maestra.maestra_sdk_starter_core.MaestraNotificationConfig
+-keep class io.maestra.maestra_sdk_starter_core.MaestraCoreStarter { public *; }

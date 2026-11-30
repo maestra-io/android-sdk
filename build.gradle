@@ -1,0 +1,67 @@
+buildscript {
+    repositories {
+        google()
+        mavenCentral()
+        maven { url "https://plugins.gradle.org/m2/" }
+    }
+    dependencies {
+        classpath libs.bundles.buildscript.plugins
+    }
+}
+
+allprojects {
+    repositories {
+        google()
+        mavenCentral()
+        maven { url "https://central.sonatype.com/repository/maven-snapshots/" }
+        mavenLocal()
+    }
+}
+
+project(':maestra-common') {
+    apply plugin: 'io.gitlab.arturbosch.detekt'
+
+    detekt {
+        buildUponDefaultConfig = true
+        config.setFrom(rootProject.files("detekt.yml"))
+    }
+
+    dependencies {
+        detektPlugins project(path: ':detekt-rules', configuration: 'runtimeElements')
+    }
+
+    tasks.register('detektDebug') {
+        dependsOn 'detektAndroidDebug'
+    }
+}
+
+apply plugin: 'org.jetbrains.kotlinx.kover'
+apply plugin: 'org.jetbrains.dokka'
+
+def publishedAndroidModules = [
+    ':sdk',
+    ':maestra-firebase',
+    ':maestra-firebase-starter',
+    ':maestra-sdk-starter-core',
+    ':maestra-embedded-compose',
+]
+
+publishedAndroidModules.each { path ->
+    project(path) {
+        apply plugin: 'org.jetbrains.dokka'
+    }
+    dependencies {
+        kover(project(path))
+        dokka(project(path))
+    }
+}
+
+kover {
+    currentProject {
+        createVariant("coverage") {}
+    }
+}
+
+dokka {
+    moduleName.set('Maestra Android SDK')
+}
