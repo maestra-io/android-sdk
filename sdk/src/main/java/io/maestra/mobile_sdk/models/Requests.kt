@@ -42,6 +42,8 @@ internal data class MaestraRequest(
         private const val DEFAULT_RESPONSE_CHARSET = "UTF-8"
     }
 
+    override fun toString(): String = "MaestraRequest(methodType=$methodType, fullUrl=$fullUrl)"
+
     // building headers
     override fun getHeaders(): MutableMap<String, String> {
         val params: MutableMap<String, String> = HashMap()

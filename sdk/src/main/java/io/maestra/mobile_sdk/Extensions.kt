@@ -216,6 +216,9 @@ internal fun verifyThreadExecution(methodName: String, shouldBeMainThread: Boole
     }
 }
 
+internal fun String.maskAfter(visibleLength: Int): String =
+    take(visibleLength) + drop(visibleLength).replace(Regex("[^-]"), "*")
+
 internal fun String.isUuid(): Boolean {
     return loggingRunCatching(false) {
         UUID.fromString(this)

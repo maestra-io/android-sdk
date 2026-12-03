@@ -408,4 +408,11 @@ internal class ExtensionsTest {
         val result = map.toUrlQueryString()
         assertEquals("?greek=%CE%B3%CE%B5%CE%B9%CE%AC&chinese=%E4%BD%A0%E5%A5%BD&emoji=%F0%9F%9A%80", result)
     }
+
+    @Test
+    fun `maskAfter keeps the prefix and the separators`() {
+        assertEquals("38400000-****-****-****-************", "38400000-8cf0-11bd-b23e-10b96e40000d".maskAfter(8))
+        assertEquals("abc", "abc".maskAfter(8))
+        assertEquals("", "".maskAfter(8))
+    }
 }

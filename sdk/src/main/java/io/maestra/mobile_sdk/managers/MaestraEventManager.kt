@@ -147,14 +147,12 @@ internal object MaestraEventManager {
                             "isInstallEvent: $isInstallEvent, configuration is null: ${configuration == null}"
                     )
                 } else {
-                    WorkerDelegate().sendEvent(
+                    WorkerDelegate().sendEventOrPostpone(
                         context = context,
                         configuration = configuration,
                         deviceUuid = deviceUuid,
                         event = event,
                         parent = this@MaestraEventManager,
-                        shouldStartWorker = true,
-                        shouldCountOffset = false
                     )
                     if (isInstallEvent) MaestraPreferences.isFirstInitialize = false
                 }

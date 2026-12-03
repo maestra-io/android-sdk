@@ -24,7 +24,7 @@ dependencies {
     if (useLocalMaestraCommon) {
         compileOnly project(path: ':maestra-common')
     } else {
-        compileOnly "io.maestra:maestra-common:$SDK_VERSION_NAME"
+        compileOnly "io.maestra:maestra-common:$MAESTRA_COMMON_VERSION"
     }
 
     implementation platform(libs.compose.bom)
