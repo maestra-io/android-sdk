@@ -339,7 +339,7 @@ internal class LifecycleManager internal constructor(
      * same launch intent through [onNewIntent] before init completes).
      *
      * Called from the [callbacks] setter when [pendingVisit] is raised — the same pattern
-     * iOS uses in `MBSessionManager` when `initializationCompleted` fires while `isActive` is true.
+     * iOS uses in `MaestraSessionManager` when `initializationCompleted` fires while `isActive` is true.
      */
     private fun dispatchCurrentVisit(cb: Callbacks): Unit = loggingRunCatching {
         val capturedSource = pendingSource

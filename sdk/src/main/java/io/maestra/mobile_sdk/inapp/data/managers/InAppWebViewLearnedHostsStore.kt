@@ -12,7 +12,7 @@ import org.json.JSONArray
 internal class InAppWebViewLearnedHostsStore {
 
     companion object {
-        private const val KEY_PREFIX = "MBInAppWebViewLearnedHosts."
+        private const val KEY_PREFIX = "key_inapp_webview_learned_hosts."
         private const val MAX_HOSTS = 12
     }
 

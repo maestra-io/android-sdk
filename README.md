@@ -64,6 +64,22 @@ option:
 
 If migrating from an older version, follow the instructions [here](https://developers.maestra.io/docs/mobile-sdk) to upgrade to the new version.
 
+#### Keeping data from the SDK your app used before the rename
+
+If your app shipped an SDK build that predates the rename, declare the database name your app used
+before the SDK rename in your app's manifest, inside `<application>`:
+
+```xml
+<meta-data
+    android:name="io.maestra.sdk.LEGACY_DATABASE_NAME"
+    android:value="YOUR_PREVIOUS_DATABASE_NAME" />
+```
+
+On the first launch after the upgrade the SDK then moves that database to its current name, keeping
+queued events and the stored configuration, and cancels the background work the old SDK left
+scheduled. Without the key the SDK looks up no data from before the rename. The in-app WebView
+local state is not carried over: it starts empty once after the upgrade.
+
 ## Troubleshooting
 
 Refer to the [Example of integration](example) in case of any issues.

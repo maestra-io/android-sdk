@@ -3,8 +3,6 @@ package io.maestra.mobile_sdk.inapp.presentation.view
 import android.content.Context
 import android.content.SharedPreferences
 import androidx.core.content.edit
-import io.maestra.mobile_sdk.repository.LegacyKeys
-import io.maestra.mobile_sdk.repository.LegacyStorageMigration
 import io.maestra.mobile_sdk.repository.MaestraPreferences
 import org.json.JSONArray
 import org.json.JSONObject
@@ -18,14 +16,8 @@ internal class WebViewLocalStateStore(
         private const val FIELD_VERSION: String = "version"
     }
 
-    private val localStatePreferences: SharedPreferences = run {
-        LegacyStorageMigration.migrateSharedPreferences(
-            context,
-            LegacyKeys.WEBVIEW_LOCAL_STATE_FILE_NAME,
-            LOCAL_STATE_FILE_NAME
-        )
+    private val localStatePreferences: SharedPreferences =
         context.getSharedPreferences(LOCAL_STATE_FILE_NAME, Context.MODE_PRIVATE)
-    }
 
     fun getState(payload: String): String {
         val requestedKeys: JSONArray = readBridgePayload { JSONObject(payload).optJSONArray(FIELD_DATA) } ?: JSONArray()

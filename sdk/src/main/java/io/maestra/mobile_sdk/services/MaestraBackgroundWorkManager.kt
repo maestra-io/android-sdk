@@ -15,10 +15,10 @@ internal object BackgroundWorkManager {
     private val WORKER_DELAY = Milliseconds(120_000L)
     private val WORKER_BACKOFF = Milliseconds(180_000L)
 
-    private val NOTIFICATION_WORKER_TAG =
+    val NOTIFICATION_WORKER_TAG =
         "MaestraNotificationWorkManager-${MaestraPreferences.hostAppName}"
 
-    private val WORKER_TAG =
+    val WORKER_TAG =
         "MaestraBackgroundWorkManager-${MaestraPreferences.hostAppName}"
 
     fun startOneTimeService(context: Context) = enqueueOneTimeService(context, ExistingWorkPolicy.KEEP)

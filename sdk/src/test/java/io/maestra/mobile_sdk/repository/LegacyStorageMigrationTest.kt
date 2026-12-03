@@ -2,16 +2,14 @@ package io.maestra.mobile_sdk.repository
 
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
+import androidx.core.os.bundleOf
 import androidx.test.core.app.ApplicationProvider
 import androidx.work.Operation
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
+import androidx.work.WorkQuery
 import io.maestra.mobile_sdk.converters.MaestraRoomConverter
-import io.maestra.mobile_sdk.inapp.presentation.view.WebViewLocalStateStore
 import io.maestra.mobile_sdk.managers.DbManager
-import io.maestra.mobile_sdk.managers.SharedPreferencesManager
-import io.maestra.mobile_sdk.models.Configuration
-import io.maestra.mobile_sdk.models.Event
 import io.maestra.mobile_sdk.models.EventType
 import io.maestra.mobile_sdk.services.BackgroundWorkManager
 import com.google.common.util.concurrent.ListenableFuture
@@ -23,15 +21,16 @@ import io.mockk.mockkStatic
 import io.mockk.runs
 import io.mockk.unmockkAll
 import io.mockk.verify
-import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import java.io.File
 import java.util.concurrent.Executors
 
@@ -44,7 +43,8 @@ internal class LegacyStorageMigrationTest {
     fun setUp() {
         context = ApplicationProvider.getApplicationContext()
         MaestraDatabase.isTestMode = false
-        listOf(LegacyKeys.DATABASE_NAME, NEW_DATABASE_NAME).forEach { context.deleteDatabase(it) }
+        listOf(LEGACY_DATABASE_NAME, NEW_DATABASE_NAME).forEach { context.deleteDatabase(it) }
+        setLegacyDatabaseMetaData(null)
     }
 
     @After
@@ -54,12 +54,24 @@ internal class LegacyStorageMigrationTest {
     }
 
     @Test
+    fun `legacyDatabaseName reads the host app manifest`() {
+        setLegacyDatabaseMetaData(" $LEGACY_DATABASE_NAME ")
+
+        assertEquals(LEGACY_DATABASE_NAME, LegacyStorageMigration.legacyDatabaseName(context))
+    }
+
+    @Test
+    fun `legacyDatabaseName is absent without the manifest key`() {
+        assertNull(LegacyStorageMigration.legacyDatabaseName(context))
+    }
+
+    @Test
     fun `migrateDatabaseFile moves the legacy database with its companion files`() {
-        val legacy = context.getDatabasePath(LegacyKeys.DATABASE_NAME).apply { parentFile?.mkdirs() }
+        val legacy = context.getDatabasePath(LEGACY_DATABASE_NAME).apply { parentFile?.mkdirs() }
         legacy.writeText("main")
         File(legacy.path + "-wal").writeText("wal")
 
-        val moved = LegacyStorageMigration.migrateDatabaseFile(context, LegacyKeys.DATABASE_NAME, NEW_DATABASE_NAME)
+        val moved = LegacyStorageMigration.migrateDatabaseFile(context, LEGACY_DATABASE_NAME, NEW_DATABASE_NAME)
 
         val target = context.getDatabasePath(NEW_DATABASE_NAME)
         assertTrue(moved)
@@ -71,11 +83,11 @@ internal class LegacyStorageMigrationTest {
 
     @Test
     fun `migrateDatabaseFile keeps an existing database under the new name`() {
-        val legacy = context.getDatabasePath(LegacyKeys.DATABASE_NAME).apply { parentFile?.mkdirs() }
+        val legacy = context.getDatabasePath(LEGACY_DATABASE_NAME).apply { parentFile?.mkdirs() }
         legacy.writeText("legacy")
         context.getDatabasePath(NEW_DATABASE_NAME).writeText("current")
 
-        val moved = LegacyStorageMigration.migrateDatabaseFile(context, LegacyKeys.DATABASE_NAME, NEW_DATABASE_NAME)
+        val moved = LegacyStorageMigration.migrateDatabaseFile(context, LEGACY_DATABASE_NAME, NEW_DATABASE_NAME)
 
         assertFalse(moved)
         assertEquals("current", context.getDatabasePath(NEW_DATABASE_NAME).readText())
@@ -84,12 +96,13 @@ internal class LegacyStorageMigrationTest {
 
     @Test
     fun `migrateDatabaseFile does nothing without a legacy database`() {
-        assertFalse(LegacyStorageMigration.migrateDatabaseFile(context, LegacyKeys.DATABASE_NAME, NEW_DATABASE_NAME))
+        assertFalse(LegacyStorageMigration.migrateDatabaseFile(context, LEGACY_DATABASE_NAME, NEW_DATABASE_NAME))
         assertFalse(context.getDatabasePath(NEW_DATABASE_NAME).exists())
     }
 
     @Test
-    fun `database opens the pre-rename store and keeps queued events and configuration`() {
+    fun `database opens the pre-rename store named in the manifest and keeps queued events and configuration`() {
+        setLegacyDatabaseMetaData(LEGACY_DATABASE_NAME)
         createLegacyDatabaseV4(
             eventType = EventType.AsyncOperation("viewProduct"),
             transactionId = "queued-transaction",
@@ -97,98 +110,67 @@ internal class LegacyStorageMigrationTest {
             endpointId = "legacy-endpoint",
         )
 
-        // Room refuses main-thread queries; read the migrated store the way the SDK does, off the main thread.
-        val (events, configuration) = Executors.newSingleThreadExecutor().submit<Pair<List<Event>, Configuration>> {
-            val database = MaestraDatabase.getInstance(context)
-            (database.eventsDao().getAll() to database.configurationDao().get()).also { database.close() }
-        }.get()
+        val (events, configuration) = withDatabase { it.eventsDao().getAll() to it.configurationDao().get() }
 
         assertEquals(1, events.size)
         assertEquals("queued-transaction", events.single().transactionId)
         assertEquals("viewProduct", events.single().eventType.operation)
         assertEquals("""{"product":"1"}""", events.single().body)
         assertEquals("legacy-endpoint", configuration.endpointId)
-        assertFalse(context.getDatabasePath(LegacyKeys.DATABASE_NAME).exists())
+        assertFalse(context.getDatabasePath(LEGACY_DATABASE_NAME).exists())
         assertTrue(context.getDatabasePath(NEW_DATABASE_NAME).exists())
     }
 
     @Test
-    fun `migrateSharedPreferences copies entries and empties the legacy file`() {
-        context.getSharedPreferences(LegacyKeys.WEBVIEW_LOCAL_STATE_FILE_NAME, Context.MODE_PRIVATE).edit()
-            .putString("seen", "true")
-            .putInt("count", 3)
-            .commit()
-
-        val moved = LegacyStorageMigration.migrateSharedPreferences(
-            context,
-            LegacyKeys.WEBVIEW_LOCAL_STATE_FILE_NAME,
-            NEW_PREFERENCES_NAME
+    fun `database ignores a pre-rename store the manifest does not name`() {
+        createLegacyDatabaseV4(
+            eventType = EventType.AsyncOperation("viewProduct"),
+            transactionId = "queued-transaction",
+            body = """{"product":"1"}""",
+            endpointId = "legacy-endpoint",
         )
 
-        val target = context.getSharedPreferences(NEW_PREFERENCES_NAME, Context.MODE_PRIVATE)
-        assertTrue(moved)
-        assertEquals("true", target.getString("seen", null))
-        assertEquals(3, target.getInt("count", 0))
-        assertTrue(
-            context.getSharedPreferences(LegacyKeys.WEBVIEW_LOCAL_STATE_FILE_NAME, Context.MODE_PRIVATE).all.isEmpty()
-        )
-    }
+        val events = withDatabase { it.eventsDao().getAll() }
 
-    @Test
-    fun `migrateSharedPreferences does not overwrite entries already in the new file`() {
-        context.getSharedPreferences(LegacyKeys.WEBVIEW_LOCAL_STATE_FILE_NAME, Context.MODE_PRIVATE).edit()
-            .putString("seen", "legacy")
-            .commit()
-        context.getSharedPreferences(NEW_PREFERENCES_NAME, Context.MODE_PRIVATE).edit()
-            .putString("seen", "current")
-            .commit()
-
-        LegacyStorageMigration.migrateSharedPreferences(context, LegacyKeys.WEBVIEW_LOCAL_STATE_FILE_NAME, NEW_PREFERENCES_NAME)
-
-        assertEquals("current", context.getSharedPreferences(NEW_PREFERENCES_NAME, Context.MODE_PRIVATE).getString("seen", null))
-    }
-
-    @Test
-    fun `migrateSharedPreferences does nothing without legacy entries`() {
-        assertFalse(
-            LegacyStorageMigration.migrateSharedPreferences(context, LegacyKeys.WEBVIEW_LOCAL_STATE_FILE_NAME, NEW_PREFERENCES_NAME)
-        )
-    }
-
-    @Test
-    fun `webview local state written before the rename is still readable`() {
-        context.getSharedPreferences(LegacyKeys.WEBVIEW_LOCAL_STATE_FILE_NAME, Context.MODE_PRIVATE).edit()
-            .putString("legacyKey", "legacyValue")
-            .commit()
-        context.getSharedPreferences("preferences", Context.MODE_PRIVATE).edit().clear().commit()
-        SharedPreferencesManager.with(context)
-
-        val state = JSONObject(WebViewLocalStateStore(context).getState("""{"data":["legacyKey"]}"""))
-
-        assertEquals("legacyValue", state.getJSONObject("data").getString("legacyKey"))
+        assertTrue(events.isEmpty())
+        assertTrue(context.getDatabasePath(LEGACY_DATABASE_NAME).exists())
     }
 
     @Test
     fun `migrateWork cancels legacy work and reschedules pending event sending`() {
         val workManager = mockWorkManager(
-            backgroundStates = listOf(WorkInfo.State.ENQUEUED),
-            notificationStates = listOf(WorkInfo.State.SUCCEEDED),
+            LEGACY_BACKGROUND_TAG,
+            LEGACY_NOTIFICATION_TAG,
+            CURRENT_BACKGROUND_TAG,
+            "HostAppSyncWorker",
         )
-        mockkObject(BackgroundWorkManager)
-        every { BackgroundWorkManager.startOneTimeService(any()) } just runs
+        mockBackgroundWorkManager()
 
         val migrated = LegacyStorageMigration.migrateWork(context, HOST_APP_NAME)
 
         assertTrue(migrated)
-        verify { workManager.cancelAllWorkByTag(LegacyKeys.BACKGROUND_WORK_TAG_PREFIX + HOST_APP_NAME) }
-        verify { workManager.cancelAllWorkByTag(LegacyKeys.NOTIFICATION_WORK_TAG_PREFIX + HOST_APP_NAME) }
+        verify { workManager.cancelAllWorkByTag(LEGACY_BACKGROUND_TAG) }
+        verify { workManager.cancelAllWorkByTag(LEGACY_NOTIFICATION_TAG) }
+        verify(exactly = 2) { workManager.cancelAllWorkByTag(any()) }
         verify(exactly = 1) { BackgroundWorkManager.startOneTimeService(context) }
     }
 
     @Test
-    fun `migrateWork leaves work alone when nothing was enqueued under legacy tags`() {
-        val workManager = mockWorkManager(backgroundStates = emptyList(), notificationStates = emptyList())
-        mockkObject(BackgroundWorkManager)
+    fun `migrateWork does not reschedule event sending when only notification work was pending`() {
+        val workManager = mockWorkManager(LEGACY_NOTIFICATION_TAG)
+        mockBackgroundWorkManager()
+
+        val migrated = LegacyStorageMigration.migrateWork(context, HOST_APP_NAME)
+
+        assertTrue(migrated)
+        verify(exactly = 1) { workManager.cancelAllWorkByTag(LEGACY_NOTIFICATION_TAG) }
+        verify(exactly = 0) { BackgroundWorkManager.startOneTimeService(any()) }
+    }
+
+    @Test
+    fun `migrateWork leaves current and host app work alone`() {
+        val workManager = mockWorkManager(CURRENT_BACKGROUND_TAG, CURRENT_NOTIFICATION_TAG, "HostAppSyncWorker")
+        mockBackgroundWorkManager()
 
         val migrated = LegacyStorageMigration.migrateWork(context, HOST_APP_NAME)
 
@@ -197,23 +179,34 @@ internal class LegacyStorageMigrationTest {
         verify(exactly = 0) { BackgroundWorkManager.startOneTimeService(any()) }
     }
 
-    private fun mockWorkManager(
-        backgroundStates: List<WorkInfo.State>,
-        notificationStates: List<WorkInfo.State>,
-    ): WorkManager {
+    // Room refuses main-thread queries; read the store the way the SDK does, off the main thread.
+    private fun <T> withDatabase(read: (MaestraDatabase) -> T): T = Executors.newSingleThreadExecutor().submit<T> {
+        val database = MaestraDatabase.getInstance(context)
+        read(database).also { database.close() }
+    }.get()
+
+    private fun setLegacyDatabaseMetaData(value: String?) {
+        shadowOf(context.packageManager).getInternalMutablePackageInfo(context.packageName).applicationInfo
+            ?.metaData = value?.let { bundleOf(LegacyStorageMigration.LEGACY_DATABASE_NAME_META_DATA_KEY to it) }
+    }
+
+    private fun mockBackgroundWorkManager() {
+        mockkObject(BackgroundWorkManager)
+        every { BackgroundWorkManager.WORKER_TAG } returns CURRENT_BACKGROUND_TAG
+        every { BackgroundWorkManager.NOTIFICATION_WORKER_TAG } returns CURRENT_NOTIFICATION_TAG
+        every { BackgroundWorkManager.startOneTimeService(any()) } just runs
+    }
+
+    private fun mockWorkManager(vararg unfinishedWorkTags: String): WorkManager {
         val workManager = mockk<WorkManager>()
         mockkStatic(WorkManager::class)
         every { WorkManager.getInstance(any()) } returns workManager
-        every { workManager.getWorkInfosByTag(LegacyKeys.BACKGROUND_WORK_TAG_PREFIX + HOST_APP_NAME) } returns
-            future(backgroundStates)
-        every { workManager.getWorkInfosByTag(LegacyKeys.NOTIFICATION_WORK_TAG_PREFIX + HOST_APP_NAME) } returns
-            future(notificationStates)
+        val workInfos = unfinishedWorkTags.map { tag -> mockk<WorkInfo> { every { tags } returns setOf(tag) } }
+        every { workManager.getWorkInfos(any<WorkQuery>()) } returns mockk<ListenableFuture<List<WorkInfo>>> {
+            every { get() } returns workInfos
+        }
         every { workManager.cancelAllWorkByTag(any()) } returns mockk<Operation>()
         return workManager
-    }
-
-    private fun future(states: List<WorkInfo.State>): ListenableFuture<List<WorkInfo>> = mockk {
-        every { get() } returns states.map { state -> mockk<WorkInfo> { every { this@mockk.state } returns state } }
     }
 
     private fun createLegacyDatabaseV4(
@@ -222,10 +215,10 @@ internal class LegacyStorageMigrationTest {
         body: String,
         endpointId: String,
     ) {
-        val file = context.getDatabasePath(LegacyKeys.DATABASE_NAME).apply { parentFile?.mkdirs() }
+        val file = context.getDatabasePath(LEGACY_DATABASE_NAME).apply { parentFile?.mkdirs() }
         SQLiteDatabase.openOrCreateDatabase(file, null).use { db ->
             db.execSQL(
-                "CREATE TABLE `${LegacyKeys.CONFIGURATION_TABLE_NAME}` (`configurationId` INTEGER NOT NULL, " +
+                "CREATE TABLE `${LEGACY_CONFIGURATION_TABLE_NAME}` (`configurationId` INTEGER NOT NULL, " +
                     "`previousInstallationId` TEXT NOT NULL, `previousDeviceUUID` TEXT NOT NULL, " +
                     "`endpointId` TEXT NOT NULL, `domain` TEXT NOT NULL, `packageName` TEXT NOT NULL, " +
                     "`versionName` TEXT NOT NULL, `versionCode` TEXT NOT NULL, " +
@@ -234,7 +227,7 @@ internal class LegacyStorageMigrationTest {
                     "PRIMARY KEY(`configurationId`))"
             )
             db.execSQL(
-                "CREATE TABLE `${LegacyKeys.EVENTS_TABLE_NAME}` (`uid` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                "CREATE TABLE `${LEGACY_EVENTS_TABLE_NAME}` (`uid` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
                     "`eventType` TEXT NOT NULL, `transactionId` TEXT NOT NULL, `enqueueTimestamp` INTEGER NOT NULL, " +
                     "`additionalFields` TEXT, `body` TEXT)"
             )
@@ -243,12 +236,12 @@ internal class LegacyStorageMigrationTest {
                 "INSERT INTO room_master_table (id,identity_hash) VALUES(42, '$LEGACY_V4_IDENTITY_HASH')"
             )
             db.execSQL(
-                "INSERT INTO `${LegacyKeys.CONFIGURATION_TABLE_NAME}` VALUES " +
+                "INSERT INTO `${LEGACY_CONFIGURATION_TABLE_NAME}` VALUES " +
                     "(0, '', '', ?, 'api.example.com', 'com.example.app', '1.0', '1', 1, 1, NULL, 1)",
                 arrayOf(endpointId)
             )
             db.execSQL(
-                "INSERT INTO `${LegacyKeys.EVENTS_TABLE_NAME}` " +
+                "INSERT INTO `${LEGACY_EVENTS_TABLE_NAME}` " +
                     "(eventType, transactionId, enqueueTimestamp, additionalFields, body) VALUES (?, ?, 1, '', ?)",
                 arrayOf(MaestraRoomConverter.eventTypeToString(eventType), transactionId, body)
             )
@@ -258,8 +251,14 @@ internal class LegacyStorageMigrationTest {
 
     private companion object {
         const val NEW_DATABASE_NAME = DbManager.DATABASE_NAME
-        const val NEW_PREFERENCES_NAME = "migration_test_preferences"
         const val HOST_APP_NAME = "com.example.app"
+        const val LEGACY_DATABASE_NAME = "legacy_db"
+        const val LEGACY_EVENTS_TABLE_NAME = "legacy_events_table"
+        const val LEGACY_CONFIGURATION_TABLE_NAME = "legacy_configuration_table"
+        const val LEGACY_BACKGROUND_TAG = "LegacyBackgroundWorkManager-$HOST_APP_NAME"
+        const val LEGACY_NOTIFICATION_TAG = "LegacyNotificationWorkManager-$HOST_APP_NAME"
+        const val CURRENT_BACKGROUND_TAG = "MaestraBackgroundWorkManager-$HOST_APP_NAME"
+        const val CURRENT_NOTIFICATION_TAG = "MaestraNotificationWorkManager-$HOST_APP_NAME"
         const val LEGACY_V4_IDENTITY_HASH = "820b0e84b0c763e84ecba794455b957c"
     }
 }

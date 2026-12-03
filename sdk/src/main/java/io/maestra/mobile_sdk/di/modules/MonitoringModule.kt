@@ -71,7 +71,7 @@ internal fun MonitoringModule(
             MONITORING_DATABASE_NAME
         )
             .fallbackToDestructiveMigration()
-            .addMigrations(MonitoringDatabase.MIGRATION_1_2)
+            .addMigrations(*MonitoringDatabase.MIGRATIONS)
             .build()
     }
 
