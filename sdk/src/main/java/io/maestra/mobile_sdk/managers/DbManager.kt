@@ -4,6 +4,9 @@ import android.content.Context
 import io.maestra.mobile_sdk.logger.MaestraLoggerImpl
 import io.maestra.mobile_sdk.models.Configuration
 import io.maestra.mobile_sdk.models.Event
+import io.maestra.mobile_sdk.models.Milliseconds
+import io.maestra.mobile_sdk.models.toTimestamp
+import io.maestra.mobile_sdk.models.withMaskedTrackingIds
 import io.maestra.mobile_sdk.repository.MaestraDatabase
 import io.maestra.mobile_sdk.services.BackgroundWorkManager
 import io.maestra.mobile_sdk.utils.LoggingExceptionHandler
@@ -22,7 +25,7 @@ internal object DbManager {
 
     private const val MAX_EVENT_LIST_SIZE = 10000
     private const val HALF_YEAR_IN_MILLISECONDS: Long = 15552000000L
-    private const val DELAY_FOR_SEND_IN_BACKGROUND = 120_000
+    private val DELAY_FOR_SEND_IN_BACKGROUND = Milliseconds(120_000L)
 
     @Volatile
     private lateinit var maestraDb: MaestraDatabase
@@ -40,7 +43,7 @@ internal object DbManager {
         } catch (exception: RuntimeException) {
             MaestraLoggerImpl.e(
                 this,
-                "Error writing object to the database: ${event.body}",
+                "Error writing object to the database: ${event.body?.withMaskedTrackingIds()}",
                 exception,
             )
         }
@@ -61,8 +64,12 @@ internal object DbManager {
         resultEvents
     }
 
-    fun getFilteredEventsForBackgroundSend() = System.currentTimeMillis().let { time ->
-        getFilteredEvents().filter { time - it.enqueueTimestamp > DELAY_FOR_SEND_IN_BACKGROUND }
+    fun getFilteredEventsForBackgroundSend(): List<Event> {
+        val events = getFilteredEvents()
+        val now = System.currentTimeMillis().toTimestamp()
+        return events.filterNot { event ->
+            now.ms - event.enqueueTimestamp in 0..DELAY_FOR_SEND_IN_BACKGROUND.interval
+        }
     }
 
     fun removeEventFromQueue(event: Event) = LoggingExceptionHandler.runCatching {

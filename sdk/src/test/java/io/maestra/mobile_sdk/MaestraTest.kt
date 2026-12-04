@@ -6,8 +6,12 @@ import io.maestra.mobile_sdk.di.MaestraDI
 import io.maestra.mobile_sdk.inapp.domain.interfaces.repositories.MobileConfigRepository
 import io.maestra.mobile_sdk.inapp.presentation.InAppMessageManager
 import io.maestra.mobile_sdk.managers.DbManager
+import io.maestra.mobile_sdk.managers.DeliveryPauseManager
 import io.maestra.mobile_sdk.managers.MaestraEventManager
 import io.maestra.mobile_sdk.managers.TrackingIdsResolver
+import io.maestra.mobile_sdk.models.AsyncEventSendResult
+import io.maestra.mobile_sdk.models.EventType
+import io.maestra.mobile_sdk.models.Milliseconds
 import io.maestra.mobile_sdk.models.TrackingId
 import io.maestra.mobile_sdk.models.InitData
 import io.maestra.mobile_sdk.models.TokenData
@@ -24,6 +28,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Before
 import org.junit.Test
 import java.text.SimpleDateFormat
@@ -366,6 +371,29 @@ class MaestraTest {
                 repository.startListening()
                 inAppManager.requestConfig()
             }
+        } finally {
+            setMaestraScope(originalScope)
+            unmockkObject(DbManager, BackgroundWorkManager)
+        }
+    }
+
+    @Test
+    fun `a soft re-init lifts delivery pauses`() {
+        val deliveryPauseManager = DeliveryPauseManager { Milliseconds(0L) }
+        deliveryPauseManager.register(EventType.TrackVisit, AsyncEventSendResult.THROTTLED, deliveryPauseManager.generation)
+        val appModule = MaestraDI.appModule
+        every { appModule.deliveryPauseManager } returns deliveryPauseManager
+        every { MaestraPreferences.resetAppInfoUpdated() } just runs
+        mockkObject(DbManager, BackgroundWorkManager)
+        val originalScope = Maestra.maestraScope
+        try {
+            every { DbManager.removeAllEventsFromQueue() } just runs
+            every { BackgroundWorkManager.cancelAllWork(any()) } returns mockk()
+            setMaestraScope(CoroutineScope(Dispatchers.Unconfined))
+
+            Maestra.softReinitialization(context)
+
+            assertNull(deliveryPauseManager.remainingPause(EventType.TrackVisit))
         } finally {
             setMaestraScope(originalScope)
             unmockkObject(DbManager, BackgroundWorkManager)

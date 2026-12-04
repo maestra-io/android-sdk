@@ -1439,6 +1439,7 @@ public object Maestra : MaestraLog {
         maestraScope.cancel()
         DbManager.removeAllEventsFromQueue()
         BackgroundWorkManager.cancelAllWork(context)
+        MaestraDI.appModule.deliveryPauseManager.reset()
         MaestraPreferences.resetAppInfoUpdated()
         maestraScope = createMaestraScope()
         val mobileConfigRepository = MaestraDI.appModule.mobileConfigRepositoryIfCreated

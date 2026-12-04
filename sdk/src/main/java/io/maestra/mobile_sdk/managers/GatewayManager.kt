@@ -8,6 +8,7 @@ import io.maestra.mobile_sdk.inapp.data.dto.GeoTargetingDto
 import io.maestra.mobile_sdk.inapp.domain.models.*
 import io.maestra.mobile_sdk.logger.MaestraLoggerImpl
 import io.maestra.mobile_sdk.logger.maestraLogE
+import io.maestra.mobile_sdk.logger.maestraLogI
 import io.maestra.mobile_sdk.models.*
 import io.maestra.mobile_sdk.models.operation.OperationResponseBaseInternal
 import io.maestra.mobile_sdk.models.operation.request.LogResponseDto
@@ -38,6 +39,8 @@ internal class GatewayManager(private val maestraServiceGenerator: MaestraServic
         private const val TIMEOUT_DELAY = 60000
         private const val MAX_RETRIES = 0
         private const val MONITORING_DELAY = 5000
+        private const val HTTP_TOO_MANY_REQUESTS = 429
+        private val HTTP_SERVER_ERRORS = 500..599
 
         private const val OPERATION_MOBILE_SDK_LOGS = "MobileSdk.Logs"
         private const val OPERATION_CHECK_PRODUCT_SEGMENTS = "Tracker.CheckProductSegments"
@@ -154,14 +157,15 @@ internal class GatewayManager(private val maestraServiceGenerator: MaestraServic
         deviceUuid: String,
         event: Event,
         shouldCountOffset: Boolean,
-        isSentListener: (Boolean) -> Unit,
-    ) = sendEvent(
+        onResult: (AsyncEventSendResult) -> Unit,
+    ) = enqueueEventRequest(
         configuration = configuration,
         deviceUuid = deviceUuid,
         event = event,
         shouldCountOffset = shouldCountOffset,
-        onSuccess = { isSentListener.invoke(true) },
-        onError = { error -> isSentListener.invoke(isAsyncSent(error.statusCode)) },
+        onSuccess = { onResult(AsyncEventSendResult.DELIVERED) },
+        onFailure = { onResult(AsyncEventSendResult.RETRY_LATER) },
+        onVolleyError = { volleyError -> handleAsyncError(volleyError, onResult) },
     )
 
     fun <T : OperationResponseBaseInternal> sendEvent(
@@ -188,6 +192,24 @@ internal class GatewayManager(private val maestraServiceGenerator: MaestraServic
         shouldCountOffset: Boolean,
         onSuccess: (String) -> Unit,
         onError: (MaestraError) -> Unit,
+    ) = enqueueEventRequest(
+        configuration = configuration,
+        deviceUuid = deviceUuid,
+        event = event,
+        shouldCountOffset = shouldCountOffset,
+        onSuccess = onSuccess,
+        onFailure = onError,
+        onVolleyError = { volleyError -> handleError(volleyError, onSuccess, onError) },
+    )
+
+    private fun enqueueEventRequest(
+        configuration: Configuration,
+        deviceUuid: String,
+        event: Event,
+        shouldCountOffset: Boolean,
+        onSuccess: (String) -> Unit,
+        onFailure: (MaestraError) -> Unit,
+        onVolleyError: (VolleyError) -> Unit,
     ) {
         try {
             val requestType: Int = getRequestType(event.eventType)
@@ -203,7 +225,7 @@ internal class GatewayManager(private val maestraServiceGenerator: MaestraServic
                     onSuccess.invoke(it.toString())
                 },
                 errorsListener = { volleyError ->
-                    handleError(volleyError, onSuccess, onError)
+                    onVolleyError(volleyError)
                 },
             ).apply {
                 setShouldCache(false)
@@ -213,7 +235,47 @@ internal class GatewayManager(private val maestraServiceGenerator: MaestraServic
             maestraServiceGenerator.addToRequestQueue(request)
         } catch (e: Exception) {
             MaestraLoggerImpl.e(this, "Sending event was failure with exception", e)
-            onError.invoke(MaestraError.Unknown(e))
+            onFailure.invoke(MaestraError.Unknown(e))
+        }
+    }
+
+    private fun handleAsyncError(
+        volleyError: VolleyError,
+        onResult: (AsyncEventSendResult) -> Unit,
+    ) {
+        when (val statusCode = volleyError.networkResponse?.statusCode) {
+            null -> {
+                maestraLogI("[GD] decision: no response → keep")
+                onResult(AsyncEventSendResult.RETRY_LATER)
+            }
+
+            HTTP_TOO_MANY_REQUESTS -> {
+                maestraLogI("[GD] decision: HTTP $statusCode → keep")
+                onResult(AsyncEventSendResult.THROTTLED)
+            }
+
+            in HTTP_SERVER_ERRORS -> {
+                maestraLogI("[GD] decision: HTTP $statusCode → keep")
+                onResult(AsyncEventSendResult.RETRY_LATER)
+            }
+
+            else -> handleError(
+                volleyError = volleyError,
+                onSuccess = {
+                    maestraLogI("[GD] decision: HTTP $statusCode → delete")
+                    onResult(AsyncEventSendResult.DELIVERED)
+                },
+                onError = { error ->
+                    val result = if (isAsyncSent(error.statusCode)) {
+                        AsyncEventSendResult.DISCARDED
+                    } else {
+                        AsyncEventSendResult.RETRY_LATER
+                    }
+                    val decision = if (result.isRemovedFromQueue) "delete" else "keep"
+                    maestraLogI("[GD] decision: HTTP $statusCode → $decision")
+                    onResult(result)
+                },
+            )
         }
     }
 
@@ -233,7 +295,7 @@ internal class GatewayManager(private val maestraServiceGenerator: MaestraServic
         timeMls: Long,
         shouldCountOffset: Boolean,
     ): String = if (shouldCountOffset) {
-        (System.currentTimeMillis() - timeMls).toString()
+        (System.currentTimeMillis() - timeMls).coerceAtLeast(0L).toString()
     } else {
         "0"
     }

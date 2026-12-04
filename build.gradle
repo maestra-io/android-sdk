@@ -21,6 +21,13 @@ allprojects {
 project(':maestra-common') {
     apply plugin: 'io.gitlab.arturbosch.detekt'
 
+    // The submodule takes its version from SDK_VERSION_NAME, but it is released on its own version line,
+    // so the POM of the sdk built against the local project must point at the released maestra-common.
+    afterEvaluate {
+        version = MAESTRA_COMMON_VERSION
+        publishing.publications.withType(MavenPublication).configureEach { version = MAESTRA_COMMON_VERSION }
+    }
+
     detekt {
         buildUponDefaultConfig = true
         config.setFrom(rootProject.files("detekt.yml"))

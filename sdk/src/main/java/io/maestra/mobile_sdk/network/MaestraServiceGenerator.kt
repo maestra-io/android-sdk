@@ -4,6 +4,7 @@ import io.maestra.mobile_sdk.Maestra
 import io.maestra.mobile_sdk.di.MaestraDI
 import io.maestra.mobile_sdk.logger.maestraLogD
 import io.maestra.mobile_sdk.models.MaestraRequest
+import io.maestra.mobile_sdk.models.withMaskedTrackingIds
 import io.maestra.mobile_sdk.utils.LoggingExceptionHandler
 import com.android.volley.Request
 import com.android.volley.RequestQueue
@@ -53,7 +54,7 @@ internal class MaestraServiceGenerator(private val requestQueue: RequestQueue) {
             builder.appendLine(request.headers
                 .map { (key, value) -> "$key: $value" }
                 .joinToString(separator = System.getProperty("line.separator") ?: "\n"))
-            builder.appendLine("${request.jsonRequest}")
+            builder.appendLine(request.jsonRequest?.toString()?.withMaskedTrackingIds())
             builder.append("---> End of request")
 
             maestraLogD(builder.toString())

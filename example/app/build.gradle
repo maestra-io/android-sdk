@@ -128,7 +128,7 @@ dependencies {
     implementation 'com.google.code.gson:gson:2.11.0'
 
     // Maestra SDK
-    implementation 'io.maestra:mobile-sdk:3.0.1'
+    implementation 'io.maestra:mobile-sdk:3.1.0'
     implementation 'io.maestra:maestra-firebase'
 
     // Glide for custom loader

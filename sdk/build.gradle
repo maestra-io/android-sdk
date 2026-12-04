@@ -55,7 +55,7 @@ dependencies {
             exclude group: "org.jetbrains.kotlin", module: "kotlin-stdlib"
         }
     } else {
-        implementation("io.maestra:maestra-common:$SDK_VERSION_NAME") {
+        implementation("io.maestra:maestra-common:$MAESTRA_COMMON_VERSION") {
             exclude group: "org.jetbrains.kotlin", module: "kotlin-stdlib"
         }
     }
