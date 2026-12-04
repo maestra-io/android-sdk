@@ -37,7 +37,7 @@ android {
 
     defaultConfig {
         applicationId "io.maestra.example"
-        minSdk 21
+        minSdk 23
         targetSdk 36
         versionCode EXAMPLE_VERSION_CODE.toInteger()
         // versionName is taken from SDK_VERSION_NAME in the android-sdk repo root
@@ -128,7 +128,7 @@ dependencies {
     implementation 'com.google.code.gson:gson:2.11.0'
 
     // Maestra SDK
-    implementation 'io.maestra:mobile-sdk:3.1.0'
+    implementation 'io.maestra:mobile-sdk:4.0.0'
     implementation 'io.maestra:maestra-firebase'
 
     // Glide for custom loader

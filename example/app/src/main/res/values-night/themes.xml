@@ -1,8 +1,8 @@
-<resources xmlns:tools="http://schemas.android.com/tools">
+<resources>
     <style name="Base.Theme.MaestraAndroidSdkExample" parent="Theme.Material3.DayNight.NoActionBar">
         <!-- Status bar: dark background, white icons -->
         <item name="android:statusBarColor">@color/maestra_dark_background</item>
-        <item name="android:windowLightStatusBar" tools:targetApi="23">false</item>
+        <item name="android:windowLightStatusBar">false</item>
 
         <!-- Primary — Maestra lime on dark for good contrast -->
         <item name="colorPrimary">@color/maestra_lime</item>
