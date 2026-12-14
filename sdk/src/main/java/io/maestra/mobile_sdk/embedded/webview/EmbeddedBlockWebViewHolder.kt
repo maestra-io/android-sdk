@@ -15,12 +15,10 @@ import io.maestra.mobile_sdk.embedded.EmbeddedBlockStopwatch
 import io.maestra.mobile_sdk.findActivity
 import io.maestra.mobile_sdk.gatedTags
 import io.maestra.mobile_sdk.models.PlaceKey
-import io.maestra.mobile_sdk.inapp.data.managers.SEND_INAPP_TAGS_FEATURE
 import io.maestra.mobile_sdk.inapp.data.managers.SessionStorageManager
 import io.maestra.mobile_sdk.inapp.data.validators.BridgeMessageValidator
 import io.maestra.mobile_sdk.inapp.domain.interfaces.PermissionManager
 import io.maestra.mobile_sdk.inapp.domain.interfaces.interactors.InAppInteractor
-import io.maestra.mobile_sdk.inapp.domain.interfaces.managers.FeatureToggleManager
 import io.maestra.mobile_sdk.inapp.domain.interfaces.managers.InAppFailureTracker
 import io.maestra.mobile_sdk.inapp.domain.models.Layer
 import io.maestra.mobile_sdk.inapp.presentation.view.BridgeErrorCode
@@ -125,7 +123,6 @@ internal class EmbeddedBlockWebViewHolder(
     private val webViewCachePolicy: InAppWebViewCachePolicy by maestraInject { webViewCachePolicy }
     private val appContext by maestraInject { appContext }
     private val timeProvider by maestraInject { timeProvider }
-    private val featureToggleManager: FeatureToggleManager by maestraInject { featureToggleManager }
     private val webPageRegistry: MaestraWebPageRegistry by maestraInject { webPageRegistry }
     private val messageValidator: BridgeMessageValidator by lazy { BridgeMessageValidator() }
 
@@ -838,7 +835,7 @@ internal class EmbeddedBlockWebViewHolder(
     }
 
     private fun gatedTags(): Map<String, String>? =
-        tags.gatedTags(featureToggleManager.isEnabled(SEND_INAPP_TAGS_FEATURE))
+        tags.gatedTags()
 
     private companion object {
         private const val JS_RETURN = "true"

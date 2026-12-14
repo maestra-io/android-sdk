@@ -34,7 +34,6 @@ internal fun PresentationModule(
             userVisitManager = userVisitManager,
             inAppMessageDelayedManager = inAppMessageDelayedManager,
             timeProvider = timeProvider,
-            featureToggleManager = featureToggleManager
         )
     }
     override val clipboardManager: ClipboardManager by lazy {
@@ -64,7 +63,7 @@ internal fun PresentationModule(
     }
 
     override val operationTagsResolver: OperationTagsResolver by lazy {
-        OperationTagsResolver(mobileConfigRepository, featureToggleManager)
+        OperationTagsResolver(mobileConfigRepository)
     }
 
     override val webViewOperationSender: WebViewOperationSender

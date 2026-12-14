@@ -1,15 +1,12 @@
 package io.maestra.mobile_sdk.inapp.presentation.view
 
 import io.maestra.mobile_sdk.gatedTags
-import io.maestra.mobile_sdk.inapp.data.managers.SEND_INAPP_TAGS_FEATURE
-import io.maestra.mobile_sdk.inapp.domain.interfaces.managers.FeatureToggleManager
 import io.maestra.mobile_sdk.inapp.domain.interfaces.repositories.MobileConfigRepository
 import io.maestra.mobile_sdk.logger.maestraLogW
 import com.google.gson.JsonObject
 
 internal class OperationTagsResolver(
     private val mobileConfigRepository: MobileConfigRepository,
-    private val featureToggleManager: FeatureToggleManager,
 ) {
 
     companion object {
@@ -27,7 +24,7 @@ internal class OperationTagsResolver(
             maestraLogW("[WebView] Bridge: operation from $hostInAppId names in-app $inAppId, which is not in the config; sending it without SDK tags")
             return null
         }
-        return inApp.gatedTags(featureToggleManager.isEnabled(SEND_INAPP_TAGS_FEATURE))
+        return inApp.gatedTags()
     }
 
     private fun requestedInAppId(request: JsonObject): String? {

@@ -9,9 +9,7 @@ import io.maestra.mobile_sdk.inapp.domain.extensions.getProductFromTargetingData
 import io.maestra.mobile_sdk.inapp.domain.extensions.getVolleyErrorDetails
 import io.maestra.mobile_sdk.inapp.domain.extensions.shouldTrackImageDownloadError
 import io.maestra.mobile_sdk.inapp.domain.extensions.shouldTrackTargetingError
-import io.maestra.mobile_sdk.inapp.data.managers.SEND_INAPP_TAGS_FEATURE
 import io.maestra.mobile_sdk.inapp.domain.interfaces.InAppContentFetcher
-import io.maestra.mobile_sdk.inapp.domain.interfaces.managers.FeatureToggleManager
 import io.maestra.mobile_sdk.inapp.domain.interfaces.managers.InAppFailureTracker
 import io.maestra.mobile_sdk.inapp.domain.interfaces.managers.InAppProcessingManager
 import io.maestra.mobile_sdk.inapp.domain.interfaces.repositories.InAppGeoRepository
@@ -31,7 +29,6 @@ internal class InAppProcessingManagerImpl(
     private val inAppContentFetcher: InAppContentFetcher,
     private val inAppRepository: InAppRepository,
     private val inAppFailureTracker: InAppFailureTracker,
-    private val featureToggleManager: FeatureToggleManager
 ) : InAppProcessingManager {
 
     companion object {
@@ -41,9 +38,6 @@ internal class InAppProcessingManagerImpl(
 
     private val requestedTargetingData =
         TargetingDataWrapper(InAppEventType.EmbeddedPlaceRequested.EVENT_NAME)
-
-    private fun isTagsFeatureEnabled(): Boolean =
-        featureToggleManager.isEnabled(SEND_INAPP_TAGS_FEATURE)
 
     override suspend fun chooseInAppToShow(
         inApps: List<InApp>,
@@ -57,7 +51,7 @@ internal class InAppProcessingManagerImpl(
                 continue
             }
             val data = getTargetingData(triggerEvent)
-            val tags = inApp.gatedTags(isTagsFeatureEnabled())
+            val tags = inApp.gatedTags()
             var isTargetingErrorOccurred = false
             var isInAppContentFetched: Boolean? = null
             var targetingCheck = false
@@ -204,7 +198,7 @@ internal class InAppProcessingManagerImpl(
             logI("InApp with id = ${inApp.id} sends targeting by event $triggerEvent")
             inAppRepository.sendUserTargeted(
                 inAppId = inApp.id,
-                tags = inApp.gatedTags(isTagsFeatureEnabled()),
+                tags = inApp.gatedTags(),
             )
         }
     }
@@ -213,7 +207,7 @@ internal class InAppProcessingManagerImpl(
         logI("InApp with id = ${inApp.id} sends targeting without re-checking: the selection already verified it")
         inAppRepository.sendUserTargeted(
             inAppId = inApp.id,
-            tags = inApp.gatedTags(isTagsFeatureEnabled()),
+            tags = inApp.gatedTags(),
         )
     }
 
@@ -224,7 +218,7 @@ internal class InAppProcessingManagerImpl(
         matchesTargeting(inApp, requestedTargetingData, collectsFailures = false)
 
     private suspend fun matchesTargeting(inApp: InApp, data: TargetingData, collectsFailures: Boolean): Boolean {
-        val tags = inApp.gatedTags(isTagsFeatureEnabled())
+        val tags = inApp.gatedTags()
         var isTargetingErrorOccurred = false
         var targetingCheck = false
         runCatching {

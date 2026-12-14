@@ -47,7 +47,6 @@ internal fun DomainModule(
             inAppContentFetcher = inAppContentFetcher,
             inAppRepository = inAppRepository,
             inAppFailureTracker = inAppFailureTracker,
-            featureToggleManager = featureToggleManager
         )
     }
 

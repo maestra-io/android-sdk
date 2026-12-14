@@ -3,14 +3,12 @@ package io.maestra.mobile_sdk.inapp.domain
 import kotlinx.coroutines.flow.flowOf
 import android.content.Context
 import io.maestra.mobile_sdk.di.MaestraDI
-import io.maestra.mobile_sdk.inapp.data.managers.SEND_INAPP_TAGS_FEATURE
 import io.maestra.mobile_sdk.inapp.data.managers.SessionStorageManager
 import io.maestra.mobile_sdk.inapp.data.mapper.InAppMapper
 import io.maestra.mobile_sdk.inapp.data.repositories.InAppGeoRepositoryImpl
 import io.maestra.mobile_sdk.inapp.data.repositories.InAppSegmentationRepositoryImpl
 import io.maestra.mobile_sdk.inapp.data.repositories.InAppTargetingErrorRepositoryImpl
 import io.maestra.mobile_sdk.inapp.domain.interfaces.InAppContentFetcher
-import io.maestra.mobile_sdk.inapp.domain.interfaces.managers.FeatureToggleManager
 import io.maestra.mobile_sdk.inapp.domain.interfaces.managers.GeoSerializationManager
 import io.maestra.mobile_sdk.inapp.domain.interfaces.managers.InAppFailureTracker
 import io.maestra.mobile_sdk.inapp.domain.interfaces.repositories.InAppGeoRepository
@@ -93,7 +91,6 @@ internal class InAppProcessingManagerTest {
     private val geoSerializationManager: GeoSerializationManager = mockk(relaxed = true)
     private val gatewayManager: GatewayManager = mockk(relaxed = true)
     private val inAppFailureTracker: InAppFailureTracker = mockk(relaxed = true)
-    private val featureToggleManager: FeatureToggleManager = mockk(relaxed = true)
     private val inAppTargetingErrorRepository: InAppTargetingErrorRepository =
         spyk(InAppTargetingErrorRepositoryImpl(sessionStorageManager))
 
@@ -147,7 +144,6 @@ internal class InAppProcessingManagerTest {
         inAppContentFetcher = mockkInAppContentFetcher,
         inAppRepository = mockInAppRepository,
         inAppFailureTracker = inAppFailureTracker,
-        featureToggleManager = featureToggleManager
     )
 
     private val inAppProcessingManagerTestImpl = InAppProcessingManagerImpl(
@@ -157,7 +153,6 @@ internal class InAppProcessingManagerTest {
         inAppContentFetcher = mockkInAppContentFetcher,
         inAppRepository = mockInAppRepository,
         inAppFailureTracker = inAppFailureTracker,
-        featureToggleManager = featureToggleManager
     )
 
     private fun setupTestGeoRepositoryForErrorScenario() {
@@ -193,9 +188,8 @@ internal class InAppProcessingManagerTest {
     }
 
     @Test
-    fun `sendTargetedInApp passes inApp tags when tags feature enabled`() = runTest {
+    fun `sendTargetedInApp passes inApp tags`() = runTest {
         val tags = mapOf("templateType" to "Popup")
-        every { featureToggleManager.isEnabled(SEND_INAPP_TAGS_FEATURE) } returns true
         val testInApp = mockk<InApp>(relaxed = true)
         every { testInApp.id } returns "123"
         every { testInApp.tags } returns tags
@@ -207,23 +201,6 @@ internal class InAppProcessingManagerTest {
         )
         verify(exactly = 1) {
             mockInAppRepository.sendUserTargeted(inAppId = "123", tags = tags)
-        }
-    }
-
-    @Test
-    fun `sendTargetedInApp passes null tags when tags feature disabled`() = runTest {
-        every { featureToggleManager.isEnabled(SEND_INAPP_TAGS_FEATURE) } returns false
-        val testInApp = mockk<InApp>(relaxed = true)
-        every { testInApp.id } returns "123"
-        every { testInApp.tags } returns mapOf("templateType" to "Popup")
-        every { testInApp.targeting.checkTargeting(any()) } returns true
-        coEvery { testInApp.targeting.fetchTargetingInfo(any()) } just runs
-        inAppProcessingManager.sendTargetedInApp(
-            testInApp,
-            InAppEventType.OrdinalEvent(EventType.AsyncOperation(""), "")
-        )
-        verify(exactly = 1) {
-            mockInAppRepository.sendUserTargeted(inAppId = "123", tags = null)
         }
     }
 
@@ -582,7 +559,6 @@ internal class InAppProcessingManagerTest {
             inAppContentFetcher = mockkInAppContentFetcher,
             inAppRepository = mockInAppRepository,
             inAppFailureTracker = failureTracker,
-            featureToggleManager = featureToggleManager
         )
         val testInAppList = listOf(
             InAppStub.getInApp().copy(
@@ -665,7 +641,6 @@ internal class InAppProcessingManagerTest {
             inAppContentFetcher = mockkInAppContentFetcher,
             inAppRepository = mockInAppRepository,
             inAppFailureTracker = failureTracker,
-            featureToggleManager = featureToggleManager
         )
 
         val result = processingManager.chooseInAppToShow(testInAppList, event)
@@ -711,7 +686,6 @@ internal class InAppProcessingManagerTest {
             inAppContentFetcher = mockkInAppContentFetcher,
             inAppRepository = mockInAppRepository,
             inAppFailureTracker = failureTracker,
-            featureToggleManager = featureToggleManager
         )
         val testInAppList = listOf(
             InAppStub.getInApp().copy(
@@ -749,10 +723,9 @@ internal class InAppProcessingManagerTest {
     }
 
     @Test
-    fun `collected failure carries inApp tags when tags feature enabled`() = runTest {
+    fun `collected failure carries inApp tags`() = runTest {
         val errorDetails = "Customer segmentation fetch failed. statusCode=500"
         val tags = mapOf("templateType" to "Popup")
-        every { featureToggleManager.isEnabled(SEND_INAPP_TAGS_FEATURE) } returns true
         val segmentationRepo = mockk<InAppSegmentationRepository> {
             coEvery { fetchCustomerSegmentations() } throws CustomerSegmentationError(VolleyError())
             every { getCustomerSegmentationFetched() } returns CustomerSegmentationFetchStatus.SEGMENTATION_FETCH_ERROR
@@ -778,7 +751,6 @@ internal class InAppProcessingManagerTest {
             inAppContentFetcher = mockkInAppContentFetcher,
             inAppRepository = mockInAppRepository,
             inAppFailureTracker = failureTracker,
-            featureToggleManager = featureToggleManager
         )
         val testInAppList = listOf(
             InAppStub.getInApp().copy(
@@ -816,73 +788,6 @@ internal class InAppProcessingManagerTest {
     }
 
     @Test
-    fun `collected failure carries null tags when tags feature disabled`() = runTest {
-        val errorDetails = "Customer segmentation fetch failed. statusCode=500"
-        val tags = mapOf("templateType" to "Popup")
-        every { featureToggleManager.isEnabled(SEND_INAPP_TAGS_FEATURE) } returns false
-        val segmentationRepo = mockk<InAppSegmentationRepository> {
-            coEvery { fetchCustomerSegmentations() } throws CustomerSegmentationError(VolleyError())
-            every { getCustomerSegmentationFetched() } returns CustomerSegmentationFetchStatus.SEGMENTATION_FETCH_ERROR
-            every { setCustomerSegmentationStatus(any()) } just runs
-            every { getCustomerSegmentations() } returns listOf(
-                SegmentationCheckInAppStub.getCustomerSegmentation().copy(
-                    segmentation = "segmentationEI", segment = "segmentEI"
-                )
-            )
-            every { getProductSegmentationFetched(any()) } returns ProductSegmentationFetchStatus.SEGMENTATION_FETCH_SUCCESS
-        }
-        val targetingErrorRepository = mockk<InAppTargetingErrorRepository> {
-            every { getError(TargetingErrorKey.CustomerSegmentation) } returns errorDetails
-            every { saveError(any(), any()) } just runs
-            every { clearErrors() } just runs
-        }
-        setDIModule(mockkInAppGeoRepository, segmentationRepo, targetingErrorRepository)
-        val failureTracker = mockk<InAppFailureTracker>(relaxed = true)
-        val processingManager = InAppProcessingManagerImpl(
-            inAppGeoRepository = mockkInAppGeoRepository,
-            inAppSegmentationRepository = segmentationRepo,
-            inAppTargetingErrorRepository = targetingErrorRepository,
-            inAppContentFetcher = mockkInAppContentFetcher,
-            inAppRepository = mockInAppRepository,
-            inAppFailureTracker = failureTracker,
-            featureToggleManager = featureToggleManager
-        )
-        val testInAppList = listOf(
-            InAppStub.getInApp().copy(
-                id = "123",
-                tags = tags,
-                targeting = InAppStub.getTargetingSegmentNode().copy(
-                    type = "",
-                    kind = Kind.POSITIVE,
-                    segmentationExternalId = "segmentationEI",
-                    segmentExternalId = "segmentEI"
-                ),
-                form = InAppStub.getInApp().form.copy(
-                    variants = listOf(InAppStub.getModalWindow().copy(inAppId = "123"))
-                )
-            ),
-            InAppStub.getInApp().copy(
-                id = "validId",
-                targeting = InAppStub.getTargetingTrueNode(),
-                form = InAppStub.getInApp().form.copy(
-                    variants = listOf(InAppStub.getModalWindow().copy(inAppId = "validId"))
-                )
-            )
-        )
-
-        processingManager.chooseInAppToShow(testInAppList, event)
-
-        verify(exactly = 1) {
-            failureTracker.collectFailure(
-                inAppId = "123",
-                failureReason = FailureReason.CUSTOMER_SEGMENT_REQUEST_FAILED,
-                errorDetails = errorDetails,
-                tags = null
-            )
-        }
-    }
-
-    @Test
     fun `trackTargetingErrorIfAny does not collect customer segmentation failure when error was not saved`() = runTest {
         val segmentationRepo = mockk<InAppSegmentationRepository> {
             coEvery { fetchCustomerSegmentations() } throws CustomerSegmentationError(VolleyError())
@@ -909,7 +814,6 @@ internal class InAppProcessingManagerTest {
             inAppContentFetcher = mockkInAppContentFetcher,
             inAppRepository = mockInAppRepository,
             inAppFailureTracker = failureTracker,
-            featureToggleManager = featureToggleManager
         )
         val testInAppList = listOf(
             InAppStub.getInApp().copy(
@@ -970,7 +874,6 @@ internal class InAppProcessingManagerTest {
             inAppContentFetcher = mockkInAppContentFetcher,
             inAppRepository = mockInAppRepository,
             inAppFailureTracker = failureTracker,
-            featureToggleManager = featureToggleManager
         )
         val testInAppList = listOf(
             InAppStub.getInApp().copy(
@@ -1048,7 +951,6 @@ internal class InAppProcessingManagerTest {
             inAppContentFetcher = mockkInAppContentFetcher,
             inAppRepository = mockInAppRepository,
             inAppFailureTracker = failureTracker,
-            featureToggleManager = featureToggleManager
         )
         val testInAppList = listOf(
             InAppStub.getInApp().copy(

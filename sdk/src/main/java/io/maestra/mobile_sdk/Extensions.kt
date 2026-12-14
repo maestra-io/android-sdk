@@ -325,15 +325,14 @@ internal fun <T> newConcurrentSet(): MutableSet<T> =
     Collections.newSetFromMap(ConcurrentHashMap())
 
 /**
- * Tags to attach to operations emitted by this in-app: [InApp.tags] when non-empty and the tags
- * feature is enabled, otherwise `null` (so Gson omits the `tags` key downstream). The feature-flag
- * decision is taken by the caller and passed in as [isTagsFeatureEnabled].
+ * Tags to attach to operations emitted by this in-app: [InApp.tags] when non-empty, otherwise
+ * `null` (so Gson omits the `tags` key downstream).
  */
-internal fun InApp.gatedTags(isTagsFeatureEnabled: Boolean): Map<String, String>? =
-    tags.gatedTags(isTagsFeatureEnabled)
+internal fun InApp.gatedTags(): Map<String, String>? =
+    tags.gatedTags()
 
-internal fun Map<String, String>?.gatedTags(isTagsFeatureEnabled: Boolean): Map<String, String>? =
-    this?.takeIf { it.isNotEmpty() && isTagsFeatureEnabled }
+internal fun Map<String, String>?.gatedTags(): Map<String, String>? =
+    this?.takeIf { it.isNotEmpty() }
 
 internal inline fun <T> Queue<T>.pollIf(predicate: (T) -> Boolean): T? {
     return peek()?.takeIf(predicate)?.let { poll() }

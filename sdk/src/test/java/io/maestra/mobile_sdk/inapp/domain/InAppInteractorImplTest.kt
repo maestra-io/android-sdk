@@ -8,7 +8,6 @@ import io.maestra.mobile_sdk.inapp.domain.interfaces.InAppContentFetcher
 import io.maestra.mobile_sdk.inapp.domain.interfaces.interactors.InAppInteractor
 import io.maestra.mobile_sdk.inapp.domain.interfaces.managers.InAppEventManager
 import io.maestra.mobile_sdk.inapp.domain.interfaces.managers.ShowBudgetManager
-import io.maestra.mobile_sdk.inapp.domain.interfaces.managers.FeatureToggleManager
 import io.maestra.mobile_sdk.inapp.domain.interfaces.managers.InAppFailureTracker
 import io.maestra.mobile_sdk.inapp.domain.interfaces.managers.InAppFilteringManager
 import io.maestra.mobile_sdk.inapp.domain.interfaces.managers.InAppFrequencyManager
@@ -89,9 +88,6 @@ class InAppInteractorImplTest {
 
     @RelaxedMockK
     private lateinit var inAppFailureTracker: InAppFailureTracker
-
-    @RelaxedMockK
-    private lateinit var featureToggleManager: FeatureToggleManager
 
     @Before
     fun setup() {
@@ -197,7 +193,6 @@ class InAppInteractorImplTest {
             inAppContentFetcher,
             inAppRepository,
             inAppFailureTracker,
-            featureToggleManager
         )
 
         interactor = InAppInteractorImpl(

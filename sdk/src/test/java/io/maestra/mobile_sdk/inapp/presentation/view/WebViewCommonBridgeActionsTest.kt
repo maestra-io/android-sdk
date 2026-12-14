@@ -6,10 +6,8 @@ import androidx.test.core.app.ApplicationProvider
 import io.maestra.mobile_sdk.di.MaestraDI
 import io.maestra.mobile_sdk.di.modules.AppModule
 import io.maestra.mobile_sdk.di.modules.DataModule
-import io.maestra.mobile_sdk.inapp.data.managers.SEND_INAPP_TAGS_FEATURE
 import io.maestra.mobile_sdk.inapp.domain.interfaces.PermissionManager
 import io.maestra.mobile_sdk.inapp.domain.interfaces.interactors.InAppInteractor
-import io.maestra.mobile_sdk.inapp.domain.interfaces.managers.FeatureToggleManager
 import io.maestra.mobile_sdk.inapp.domain.interfaces.repositories.MobileConfigRepository
 import io.maestra.mobile_sdk.inapp.presentation.InAppMessageManager
 import io.maestra.mobile_sdk.inapp.presentation.OnShowInAppOutcome
@@ -45,9 +43,6 @@ class WebViewCommonBridgeActionsTest {
     private val mobileConfigRepository: MobileConfigRepository = mockk {
         every { findInAppInCurrentConfig(any()) } returns null
     }
-    private val featureToggleManager: FeatureToggleManager = mockk {
-        every { isEnabled(SEND_INAPP_TAGS_FEATURE) } returns true
-    }
     private val operationSender: WebViewOperationSender = mockk(relaxUnitFun = true)
 
     private class FakeHost(
@@ -82,7 +77,6 @@ class WebViewCommonBridgeActionsTest {
                 application,
                 tagsResolver = OperationTagsResolver(
                     this@WebViewCommonBridgeActionsTest.mobileConfigRepository,
-                    this@WebViewCommonBridgeActionsTest.featureToggleManager,
                 ),
                 sender = operationSender,
             )
