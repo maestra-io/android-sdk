@@ -89,8 +89,6 @@ class InAppInteractorImplTest {
     @RelaxedMockK
     private lateinit var inAppFailureTracker: InAppFailureTracker
 
-    @RelaxedMockK
-
     @Before
     fun setup() {
         interactor = InAppInteractorImpl(
