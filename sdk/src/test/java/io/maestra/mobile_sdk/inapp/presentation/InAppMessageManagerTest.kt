@@ -2,13 +2,11 @@ package io.maestra.mobile_sdk.inapp.presentation
 
 import io.maestra.mobile_sdk.inapp.domain.interfaces.managers.ShowReservationOutcome
 import android.util.Log
-import io.maestra.mobile_sdk.inapp.data.managers.SEND_INAPP_TAGS_FEATURE
 import io.maestra.mobile_sdk.inapp.data.managers.SessionState
 import io.maestra.mobile_sdk.inapp.data.managers.SessionStorageManager
 import io.maestra.mobile_sdk.inapp.domain.interfaces.InAppActionCallbacks
 import io.maestra.mobile_sdk.inapp.domain.interfaces.interactors.InAppInteractor
 import io.maestra.mobile_sdk.inapp.domain.interfaces.interactors.InAppToShow
-import io.maestra.mobile_sdk.inapp.domain.interfaces.managers.FeatureToggleManager
 import io.maestra.mobile_sdk.inapp.domain.models.InApp
 import io.maestra.mobile_sdk.inapp.presentation.view.BridgeErrorCode
 import io.maestra.mobile_sdk.logger.MaestraLoggerImpl
@@ -74,8 +72,6 @@ internal class InAppMessageManagerTest {
         every { monotonicElapsedSince(any()) } returns Milliseconds(0L)
     }
 
-    private val featureToggleManager = mockk<FeatureToggleManager>()
-
     /**
      * sets a thread to be used as main dispatcher for running on JVM
      * **/
@@ -88,7 +84,6 @@ internal class InAppMessageManagerTest {
         coEvery {
             inAppMessageInteractor.listenToTargetingEvents()
         } just runs
-        every { featureToggleManager.isEnabled(any()) } returns true
         every {
             Log.isLoggable(any(), any())
         }.answers {
@@ -114,7 +109,6 @@ internal class InAppMessageManagerTest {
             userVisitManager,
             inAppMessageDelayedManager,
             timeProvider,
-            featureToggleManager
         )
         coEvery {
             inAppMessageInteractor.fetchMobileConfig()
@@ -138,7 +132,6 @@ internal class InAppMessageManagerTest {
             userVisitManager,
             inAppMessageDelayedManager,
             timeProvider,
-            featureToggleManager
         )
         mockkObject(LoggingExceptionHandler)
         every { MaestraPreferences.inAppConfig } returns "test"
@@ -178,7 +171,6 @@ internal class InAppMessageManagerTest {
             userVisitManager,
             inAppMessageDelayedManager,
             timeProvider,
-            featureToggleManager
         )
         coEvery {
             inAppMessageInteractor.processEventAndConfig()
@@ -210,7 +202,6 @@ internal class InAppMessageManagerTest {
             userVisitManager,
             inAppMessageDelayedManager,
             timeProvider,
-            featureToggleManager
         )
         coEvery {
             inAppMessageInteractor.listenToTargetingEvents()
@@ -254,7 +245,6 @@ internal class InAppMessageManagerTest {
             userVisitManager,
             inAppMessageDelayedManager,
             timeProvider,
-            featureToggleManager
         )
         mockkConstructor(NetworkResponse::class)
         val networkResponse = mockk<NetworkResponse>()
@@ -292,7 +282,6 @@ internal class InAppMessageManagerTest {
             userVisitManager,
             inAppMessageDelayedManager,
             timeProvider,
-            featureToggleManager
         )
         mockkConstructor(NetworkResponse::class)
         val networkResponse = mockk<NetworkResponse>()
@@ -330,14 +319,13 @@ internal class InAppMessageManagerTest {
     }
 
     @Test
-    fun `tags feature on - tags passed to show and click`() = runTest {
+    fun `tags passed to show and click`() = runTest {
         val tags = mapOf("templateType" to "Popup")
         val inAppToShowFlow = MutableSharedFlow<Pair<InApp, Milliseconds>>()
         val inApp = InAppStub.getInApp().copy(tags = tags)
         val inAppMessage = inApp.form.variants.first()
         var capturedCallbacks: InAppActionCallbacks? = null
         var capturedTags: Map<String, String>? = null
-        every { featureToggleManager.isEnabled(SEND_INAPP_TAGS_FEATURE) } returns true
         every { inAppMessageViewDisplayer.isInAppActive() } returns false
         every { inAppMessageInteractor.reserveOverlayShow(any()) } returns ShowReservationOutcome.GRANTED
         every { inAppMessageInteractor.sendInAppClicked(any(), any()) } just runs
@@ -358,7 +346,6 @@ internal class InAppMessageManagerTest {
             userVisitManager,
             inAppMessageDelayedManager,
             timeProvider,
-            featureToggleManager
         )
         coEvery { inAppMessageInteractor.processEventAndConfig() } answers {
             flow { emit(inApp to Milliseconds(0L)) }
@@ -372,48 +359,6 @@ internal class InAppMessageManagerTest {
         verify(exactly = 1) { inAppMessageInteractor.sendInAppClicked(inAppMessage.inAppId, tags) }
     }
 
-    @Test
-    fun `tags feature off - tags are null for show and click`() = runTest {
-        val inAppToShowFlow = MutableSharedFlow<Pair<InApp, Milliseconds>>()
-        val inApp = InAppStub.getInApp().copy(tags = mapOf("templateType" to "Popup"))
-        val inAppMessage = inApp.form.variants.first()
-        var capturedCallbacks: InAppActionCallbacks? = null
-        var capturedTags: Map<String, String>? = mapOf("sentinel" to "value")
-        every { featureToggleManager.isEnabled(SEND_INAPP_TAGS_FEATURE) } returns false
-        every { inAppMessageViewDisplayer.isInAppActive() } returns false
-        every { inAppMessageInteractor.reserveOverlayShow(any()) } returns ShowReservationOutcome.GRANTED
-        every { inAppMessageInteractor.sendInAppClicked(any(), any()) } just runs
-        every { inAppMessageDelayedManager.inAppToShowFlow } returns inAppToShowFlow
-        every { inAppMessageDelayedManager.process(inApp, any()) } coAnswers {
-            this@runTest.launch { inAppToShowFlow.emit(inApp to Milliseconds(0L)) }
-        }
-        every { inAppMessageViewDisplayer.tryShowInAppMessage(any(), any(), any(), any()) } answers {
-            capturedCallbacks = arg(1)
-            capturedTags = arg(3)
-        }
-        inAppMessageManager = InAppMessageManagerImpl(
-            inAppMessageViewDisplayer,
-            inAppMessageInteractor,
-            testDispatcher,
-            monitoringRepository,
-            sessionStorageManager,
-            userVisitManager,
-            inAppMessageDelayedManager,
-            timeProvider,
-            featureToggleManager
-        )
-        coEvery { inAppMessageInteractor.processEventAndConfig() } answers {
-            flow { emit(inApp to Milliseconds(0L)) }
-        }
-
-        inAppMessageManager.listenEventAndInApp()
-        advanceUntilIdle()
-
-        assertEquals(null, capturedTags)
-        capturedCallbacks!!.onInAppClick.onClick()
-        verify(exactly = 1) { inAppMessageInteractor.sendInAppClicked(inAppMessage.inAppId, null) }
-    }
-
     private fun TestScope.createManager(): InAppMessageManagerImpl = InAppMessageManagerImpl(
         inAppMessageViewDisplayer,
         inAppMessageInteractor,
@@ -423,7 +368,6 @@ internal class InAppMessageManagerTest {
         userVisitManager,
         inAppMessageDelayedManager,
         timeProvider,
-        featureToggleManager
     )
 
     @Test
@@ -601,7 +545,6 @@ internal class InAppMessageManagerTest {
     ): () -> InAppActionCallbacks {
         val inAppToShowFlow = MutableSharedFlow<Pair<InApp, Milliseconds>>()
         var captured: InAppActionCallbacks? = null
-        every { featureToggleManager.isEnabled(SEND_INAPP_TAGS_FEATURE) } returns false
         every { inAppMessageViewDisplayer.isInAppActive() } returns false
         every { inAppMessageInteractor.reserveOverlayShow(any()) } returns hold
         every { inAppMessageInteractor.releaseOverlayShow(any()) } just runs
@@ -625,7 +568,6 @@ internal class InAppMessageManagerTest {
             userVisitManager,
             inAppMessageDelayedManager,
             timeProvider,
-            featureToggleManager
         )
         coEvery { inAppMessageInteractor.processEventAndConfig() } answers { flow { emit(inApp to Milliseconds(0L)) } }
         inAppMessageManager.listenEventAndInApp()
@@ -652,7 +594,6 @@ internal class InAppMessageManagerTest {
             userVisitManager,
             inAppMessageDelayedManager,
             timeProvider,
-            featureToggleManager
         )
         coEvery { inAppMessageInteractor.processEventAndConfig() } answers { flow { emit(inApp to Milliseconds(0L)) } }
 

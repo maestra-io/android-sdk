@@ -48,27 +48,21 @@ class ExtensionsKtTest {
     }
 
     @Test
-    fun `gatedTags returns tags when present and feature enabled`() {
+    fun `gatedTags returns tags when present`() {
         val tags = mapOf("templateType" to "Popup")
         val inApp = InAppStub.getInApp().copy(tags = tags)
-        assertEquals(tags, inApp.gatedTags(isTagsFeatureEnabled = true))
-    }
-
-    @Test
-    fun `gatedTags returns null when feature disabled`() {
-        val inApp = InAppStub.getInApp().copy(tags = mapOf("templateType" to "Popup"))
-        assertNull(inApp.gatedTags(isTagsFeatureEnabled = false))
+        assertEquals(tags, inApp.gatedTags())
     }
 
     @Test
     fun `gatedTags returns null when tags empty`() {
         val inApp = InAppStub.getInApp().copy(tags = emptyMap())
-        assertNull(inApp.gatedTags(isTagsFeatureEnabled = true))
+        assertNull(inApp.gatedTags())
     }
 
     @Test
     fun `gatedTags returns null when tags null`() {
         val inApp = InAppStub.getInApp().copy(tags = null)
-        assertNull(inApp.gatedTags(isTagsFeatureEnabled = true))
+        assertNull(inApp.gatedTags())
     }
 }

@@ -198,20 +198,20 @@ class FeatureToggleManagerImplTest {
 
     @Test
     fun `isEnabled read while applyToggles takes in a new config answers the previous toggles, then the new ones`() {
-        featureToggleManager.applyToggles(configWithToggles(mapOf(SEND_INAPP_TAGS_FEATURE to false)))
+        featureToggleManager.applyToggles(configWithToggles(mapOf(SEND_INAPP_SHOW_ERROR_FEATURE to false)))
         val readsWhileApplying = mutableListOf<Boolean>()
         val newToggles = object : AbstractMap<String, Boolean?>() {
             override val entries: Set<Map.Entry<String, Boolean?>>
                 get() {
-                    readsWhileApplying.add(featureToggleManager.isEnabled(SEND_INAPP_TAGS_FEATURE))
-                    return mapOf<String, Boolean?>(SEND_INAPP_TAGS_FEATURE to true).entries
+                    readsWhileApplying.add(featureToggleManager.isEnabled(SEND_INAPP_SHOW_ERROR_FEATURE))
+                    return mapOf<String, Boolean?>(SEND_INAPP_SHOW_ERROR_FEATURE to true).entries
                 }
         }
 
         featureToggleManager.applyToggles(configWithToggles(newToggles))
 
         assertEquals(listOf(false), readsWhileApplying.distinct())
-        assertEquals(true, featureToggleManager.isEnabled(SEND_INAPP_TAGS_FEATURE))
+        assertEquals(true, featureToggleManager.isEnabled(SEND_INAPP_SHOW_ERROR_FEATURE))
     }
 
     private fun configWithToggles(toggles: Map<String, Boolean?>) = InAppConfigResponse(

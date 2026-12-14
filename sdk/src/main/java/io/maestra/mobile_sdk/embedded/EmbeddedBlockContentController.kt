@@ -8,7 +8,6 @@ import android.view.View
 import io.maestra.mobile_sdk.Maestra
 import io.maestra.mobile_sdk.di.MaestraDI
 import io.maestra.mobile_sdk.gatedTags
-import io.maestra.mobile_sdk.inapp.data.managers.SEND_INAPP_TAGS_FEATURE
 import io.maestra.mobile_sdk.inapp.domain.extensions.sendBlockFailureWithContext
 import io.maestra.mobile_sdk.inapp.domain.interfaces.interactors.PlaceShowReservation
 import io.maestra.mobile_sdk.inapp.domain.interfaces.managers.InAppFailureTracker
@@ -46,9 +45,6 @@ internal class EmbeddedBlockContentController(
     private val monotonicNow: () -> Milliseconds = { Milliseconds(SystemClock.elapsedRealtime()) },
     private val failureTracker: () -> InAppFailureTracker? = {
         if (MaestraDI.isInitialized()) MaestraDI.appModule.inAppFailureTracker else null
-    },
-    private val isTagsFeatureEnabled: () -> Boolean = {
-        MaestraDI.isInitialized() && MaestraDI.appModule.featureToggleManager.isEnabled(SEND_INAPP_TAGS_FEATURE)
     },
     private val hasConfig: () -> Boolean = {
         loggingRunCatching(defaultValue = false) {
@@ -893,7 +889,7 @@ internal class EmbeddedBlockContentController(
                 failureReason = code,
                 errorDescription = description,
                 throwable = error,
-                tags = failed.tags.gatedTags(isTagsFeatureEnabled()),
+                tags = failed.tags.gatedTags(),
             )
         }
         return true

@@ -184,7 +184,6 @@ class EmbeddedBlockContentControllerTest {
             blocksRegistry = { blocksRegistry },
             monotonicNow = monotonicNow,
             failureTracker = { tracker },
-            isTagsFeatureEnabled = { true },
             isAppInForeground = { isAppInForeground },
             hostActivity = hostActivity,
         ).apply {
@@ -492,7 +491,6 @@ class EmbeddedBlockContentControllerTest {
             providerFactory = { _, _ -> silentProvider },
             blocksRegistry = { blocksRegistry },
             failureTracker = { tracker },
-            isTagsFeatureEnabled = { true },
         ).apply { onStateChange = { state -> states.add(state) } }
         controller.start()
 

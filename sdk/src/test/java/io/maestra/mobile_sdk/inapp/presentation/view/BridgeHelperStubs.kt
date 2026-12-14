@@ -8,7 +8,7 @@ import io.mockk.mockk
 
 internal fun AppModule.stubBridgeHelpers(
     context: Application,
-    tagsResolver: OperationTagsResolver = OperationTagsResolver(mockk(relaxed = true), mockk(relaxed = true)),
+    tagsResolver: OperationTagsResolver = OperationTagsResolver(mockk(relaxed = true)),
     sender: WebViewOperationSender = MaestraWebViewOperationSender,
 ) {
     every { operationTagsResolver } returns tagsResolver

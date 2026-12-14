@@ -1,8 +1,6 @@
 package io.maestra.mobile_sdk.inapp.presentation.view
 
 import android.app.Application
-import io.maestra.mobile_sdk.inapp.data.managers.SEND_INAPP_TAGS_FEATURE
-import io.maestra.mobile_sdk.inapp.domain.interfaces.managers.FeatureToggleManager
 import io.maestra.mobile_sdk.inapp.domain.interfaces.repositories.MobileConfigRepository
 import io.maestra.mobile_sdk.models.InAppStub
 import io.maestra.mobile_sdk.models.MaestraError
@@ -20,7 +18,6 @@ class WebViewOperationExecutorTest {
 
     private lateinit var sender: FakeOperationSender
     private lateinit var mobileConfigRepository: MobileConfigRepository
-    private lateinit var featureToggleManager: FeatureToggleManager
     private lateinit var executor: MaestraWebViewOperationExecutor
 
     private data class AsyncSent(val context: Application, val name: String, val body: String)
@@ -61,10 +58,7 @@ class WebViewOperationExecutorTest {
         mobileConfigRepository = mockk {
             every { findInAppInCurrentConfig(any()) } returns null
         }
-        featureToggleManager = mockk {
-            every { isEnabled(SEND_INAPP_TAGS_FEATURE) } returns true
-        }
-        executor = MaestraWebViewOperationExecutor(Gson(), OperationTagsResolver(mobileConfigRepository, featureToggleManager), sender)
+        executor = MaestraWebViewOperationExecutor(Gson(), OperationTagsResolver(mobileConfigRepository), sender)
     }
 
     @Test
@@ -213,32 +207,6 @@ class WebViewOperationExecutorTest {
         }
         assertEquals(
             List(2) { AsyncSent(context, "OpenScreen", """{"screen":"home"}""") },
-            sender.sentAsync,
-        )
-    }
-
-    @Test
-    fun `executeAsyncOperation adds no tags from the named in-app while the tags toggle is off`() {
-        val context: Application = mockk()
-        every { featureToggleManager.isEnabled(SEND_INAPP_TAGS_FEATURE) } returns false
-        givenConfigInApp("story-2", tags = mapOf("story" to "second"))
-        val payload: String = """{"operation":"OpenScreen","inappId":"story-2","body":{"screen":"home"}}"""
-        executor.executeAsyncOperation(context, payload, hostInAppId = "host-id", hostTags = mapOf("templateType" to "Popup"))
-        assertEquals(
-            listOf(AsyncSent(context, "OpenScreen", """{"screen":"home"}""")),
-            sender.sentAsync,
-        )
-    }
-
-    @Test
-    fun `executeAsyncOperation still looks up an in-app the config does not know while the tags toggle is off`() {
-        val context: Application = mockk()
-        every { featureToggleManager.isEnabled(SEND_INAPP_TAGS_FEATURE) } returns false
-        val payload: String = """{"operation":"OpenScreen","inappId":"story-9","body":{"screen":"home"}}"""
-        executor.executeAsyncOperation(context, payload, hostInAppId = "host-id", hostTags = null)
-        verify(exactly = 1) { mobileConfigRepository.findInAppInCurrentConfig("story-9") }
-        assertEquals(
-            listOf(AsyncSent(context, "OpenScreen", """{"screen":"home"}""")),
             sender.sentAsync,
         )
     }

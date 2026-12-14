@@ -126,7 +126,6 @@ internal class InAppSupersedeEndToEndTest {
             userVisitManager = mockk(),
             inAppMessageDelayedManager = mockk(),
             timeProvider = SystemTimeProvider(),
-            featureToggleManager = mockk { every { isEnabled(any()) } returns false },
         )
         manager.registerInAppCallback(host)
         manager.registerCurrentActivity(

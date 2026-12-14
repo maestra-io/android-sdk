@@ -5,10 +5,8 @@ import io.maestra.mobile_sdk.InitializeLock
 import io.maestra.mobile_sdk.Maestra
 import io.maestra.mobile_sdk.firstOverlayVariant
 import io.maestra.mobile_sdk.gatedTags
-import io.maestra.mobile_sdk.inapp.data.managers.SEND_INAPP_TAGS_FEATURE
 import io.maestra.mobile_sdk.inapp.data.managers.SessionStorageManager
 import io.maestra.mobile_sdk.inapp.domain.interfaces.InAppActionCallbacks
-import io.maestra.mobile_sdk.inapp.domain.interfaces.managers.FeatureToggleManager
 import io.maestra.mobile_sdk.inapp.domain.interfaces.interactors.InAppInteractor
 import io.maestra.mobile_sdk.inapp.domain.interfaces.repositories.MobileConfigRepository
 import io.maestra.mobile_sdk.inapp.domain.models.InApp
@@ -47,7 +45,6 @@ internal class InAppMessageManagerImpl(
     private val userVisitManager: UserVisitManager,
     private val inAppMessageDelayedManager: InAppMessageDelayedManager,
     private val timeProvider: TimeProvider,
-    private val featureToggleManager: FeatureToggleManager,
 ) : InAppMessageManager {
 
     init {
@@ -106,7 +103,7 @@ internal class InAppMessageManagerImpl(
                     return@withContext
                 }
 
-                val tags = inApp.gatedTags(featureToggleManager.isEnabled(SEND_INAPP_TAGS_FEATURE))
+                val tags = inApp.gatedTags()
                 val callbacks = ShowCallbacks(inApp, inAppMessage, tags, preparedTimeMs, holdsBudget = hold == ShowReservationOutcome.GRANTED)
 
                 inAppMessageViewDisplayer.tryShowInAppMessage(
@@ -150,7 +147,7 @@ internal class InAppMessageManagerImpl(
             return
         }
         val (inApp, variant) = inAppToShow
-        val tags = inApp.gatedTags(featureToggleManager.isEnabled(SEND_INAPP_TAGS_FEATURE))
+        val tags = inApp.gatedTags()
         val callbacks = ShowCallbacks(
             inApp,
             variant,
