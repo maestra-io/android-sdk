@@ -79,7 +79,6 @@ internal interface DataModule : MaestraModule {
     val mobileConfigRepositoryIfCreated: MobileConfigRepository?
     val mobileConfigSerializationManager: MobileConfigSerializationManager
     val inAppWebViewPrewarmManager: InAppWebViewPrewarmManager
-    val webViewCachePolicy: InAppWebViewCachePolicy
     val inAppGeoRepository: InAppGeoRepository
     val inAppRepository: InAppRepository
     val callbackRepository: CallbackRepository

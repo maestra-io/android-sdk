@@ -102,7 +102,6 @@ internal class InAppWebViewPrewarmManagerImpl(
     private val webViewLayerValidator: WebViewLayerValidator,
     private val learnedHostsStore: InAppWebViewLearnedHostsStore,
     private val featureToggleManager: FeatureToggleManager,
-    private val webViewCachePolicy: InAppWebViewCachePolicy,
     private val processLifecycleState: StateFlow<Lifecycle.State>
 ) : InAppWebViewPrewarmManager {
 
@@ -148,14 +147,7 @@ internal class InAppWebViewPrewarmManagerImpl(
                 // prewarm that already read it.
                 InitializeLock.await(InitializeLock.State.MIGRATION)
                 val cachedConfig = MaestraPreferences.inAppConfig
-                if (cachedConfig.isBlank()) {
-                    // Nothing to prewarm, but the cache toggle still needs a decision for
-                    // the first real show — latch it to the default now, off the main
-                    // thread, instead of parsing lazily (nothing to parse anyway) the
-                    // moment isCacheEnabled is first read during that show.
-                    webViewCachePolicy.prime(null)
-                    return@runLoggingFailures
-                }
+                if (cachedConfig.isBlank()) return@runLoggingFailures
                 val layers = webViewLayers(cachedConfig)
                 if (layers.isEmpty()) return@runLoggingFailures
                 maestraLogI("[WebView] Prewarm: head start from cached config (${layers.size} webview layer(s))")
@@ -401,9 +393,6 @@ internal class InAppWebViewPrewarmManagerImpl(
     private fun webViewLayers(configString: String): List<InAppWebViewPrewarmLayer> {
         val configBlank = mobileConfigSerializationManager.deserializeToConfigDtoBlank(configString)
             ?: return emptyList()
-        // Shares this parse with the cache toggle instead of it deserializing the same
-        // cached config a second time; a no-op once the toggle has already latched.
-        webViewCachePolicy.prime(configBlank)
         if (!isPrewarmEnabled(configBlank)) {
             maestraLogI("[WebView] Prewarm: feature toggle is off in the cached config, skipping head start")
             return emptyList()

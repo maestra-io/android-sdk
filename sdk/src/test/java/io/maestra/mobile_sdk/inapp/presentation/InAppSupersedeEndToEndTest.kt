@@ -102,9 +102,6 @@ internal class InAppSupersedeEndToEndTest {
             every { inAppFailureTracker } returns this@InAppSupersedeEndToEndTest.inAppFailureTracker
             every { inAppInteractor } returns this@InAppSupersedeEndToEndTest.inAppInteractor
             every { inAppMessageManager } answers { manager }
-            every { webViewCachePolicy } returns mockk<InAppWebViewCachePolicy> {
-                every { isCacheEnabled } returns false
-            }
             stubBridgeHelpers(application)
         }
         mockkObject(DbManager)
