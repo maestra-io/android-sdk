@@ -26,7 +26,6 @@ import io.maestra.mobile_sdk.inapp.domain.interfaces.PermissionStatus
 import io.maestra.mobile_sdk.inapp.domain.interfaces.interactors.InAppInteractor
 import io.maestra.mobile_sdk.inapp.presentation.InAppMessageManager
 import io.maestra.mobile_sdk.inapp.domain.interfaces.managers.InAppFailureTracker
-import io.maestra.mobile_sdk.inapp.presentation.InAppWebViewCachePolicy
 import io.maestra.mobile_sdk.inapp.presentation.view.BridgeMessage
 import io.maestra.mobile_sdk.inapp.presentation.view.MaestraWebPageRegistry
 import io.maestra.mobile_sdk.inapp.presentation.view.WebViewAction
@@ -99,9 +98,6 @@ class EmbeddedBlockWebViewHolderTest {
     private val inAppMessageManager: InAppMessageManager = mockk(relaxUnitFun = true)
     private val webPageRegistry: MaestraWebPageRegistry = mockk(relaxUnitFun = true)
     private val inAppFailureTracker: InAppFailureTracker = mockk(relaxed = true)
-    private val webViewCachePolicy: InAppWebViewCachePolicy = mockk {
-        every { isCacheEnabled } returns false
-    }
 
     private var elapsed = 0L
     private val timeProvider: SystemTimeProvider = mockk {
@@ -131,7 +127,6 @@ class EmbeddedBlockWebViewHolderTest {
             every { appContext } returns application
             every { inAppFailureTracker } returns this@EmbeddedBlockWebViewHolderTest.inAppFailureTracker
             every { timeProvider } returns this@EmbeddedBlockWebViewHolderTest.timeProvider
-            every { webViewCachePolicy } returns this@EmbeddedBlockWebViewHolderTest.webViewCachePolicy
             every { inAppMessageManager } returns this@EmbeddedBlockWebViewHolderTest.inAppMessageManager
             every { webPageRegistry } returns this@EmbeddedBlockWebViewHolderTest.webPageRegistry
             stubBridgeHelpers(application)
@@ -282,24 +277,14 @@ class EmbeddedBlockWebViewHolderTest {
     }
 
     @Test
-    fun `block webview uses the http cache when the cache toggle is on`() {
-        every { webViewCachePolicy.isCacheEnabled } returns true
-
+    fun `block webview uses the http cache`() {
         startAndAwaitPageLoad()
 
         assertEquals(WebSettings.LOAD_DEFAULT, webView.settings.cacheMode)
     }
 
     @Test
-    fun `block webview bypasses the http cache when the cache toggle is off`() {
-        startAndAwaitPageLoad()
-
-        assertEquals(WebSettings.LOAD_NO_CACHE, webView.settings.cacheMode)
-    }
-
-    @Test
     fun `a script error before the page answers reloads the page once with the cache bypassed`() {
-        every { webViewCachePolicy.isCacheEnabled } returns true
         startAndAwaitPageLoad()
         val firstLoad = shadowOf(webView).lastLoadDataWithBaseURL
 

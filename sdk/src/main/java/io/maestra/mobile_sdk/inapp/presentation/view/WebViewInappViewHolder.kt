@@ -21,7 +21,6 @@ import io.maestra.mobile_sdk.inapp.domain.models.InAppType
 import io.maestra.mobile_sdk.inapp.domain.models.InAppTypeWrapper
 import io.maestra.mobile_sdk.inapp.domain.models.Layer
 import io.maestra.mobile_sdk.inapp.presentation.InAppCallback
-import io.maestra.mobile_sdk.inapp.presentation.InAppWebViewCachePolicy
 import io.maestra.mobile_sdk.inapp.presentation.InAppWebViewPrewarmManager
 import io.maestra.mobile_sdk.inapp.presentation.MaestraView
 import io.maestra.mobile_sdk.utils.Constants
@@ -110,9 +109,7 @@ internal class WebViewInAppViewHolder(
     private var lastLoadedContent: WebViewHtmlContent? = null
     private var initTimeout: Runnable? = null
 
-    private val noCacheRetryPolicy: WebViewNoCacheRetryPolicy = WebViewNoCacheRetryPolicy {
-        webViewCachePolicy.isCacheEnabled
-    }
+    private val noCacheRetryPolicy: WebViewNoCacheRetryPolicy = WebViewNoCacheRetryPolicy()
 
     private fun bindWebViewBackAction(currentRoot: MaestraView, controller: WebViewController) {
         bindBackAction(currentRoot) { sendBackAction(controller) }
@@ -124,7 +121,6 @@ internal class WebViewInAppViewHolder(
     private val gson: Gson by maestraInject { this.gson }
     private val timeProvider: TimeProvider by maestraInject { timeProvider }
     private val webViewPrewarmManager: InAppWebViewPrewarmManager by maestraInject { inAppWebViewPrewarmManager }
-    private val webViewCachePolicy: InAppWebViewCachePolicy by maestraInject { webViewCachePolicy }
     private val messageValidator: BridgeMessageValidator by lazy { BridgeMessageValidator() }
     private val gatewayManager: GatewayManager by maestraInject { gatewayManager }
     private val sessionStorageManager: SessionStorageManager by maestraInject { sessionStorageManager }
@@ -339,7 +335,7 @@ internal class WebViewInAppViewHolder(
         val controller: WebViewController = WebViewController.create(
             context = currentDialog.context,
             isDebugEnabled = BuildConfig.DEBUG,
-            isCacheEnabled = webViewCachePolicy.isCacheEnabled,
+            isCacheEnabled = true,
             log = { message -> maestraLogI("[WebView] $message") }
         )
         val view: WebViewPlatformView = controller.view

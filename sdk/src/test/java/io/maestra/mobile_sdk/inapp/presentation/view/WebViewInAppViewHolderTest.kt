@@ -22,7 +22,6 @@ import io.maestra.mobile_sdk.inapp.domain.interfaces.managers.InAppFailureTracke
 import io.maestra.mobile_sdk.inapp.domain.models.InAppTypeWrapper
 import io.maestra.mobile_sdk.inapp.presentation.InAppCallback
 import io.maestra.mobile_sdk.inapp.presentation.InAppMessageManager
-import io.maestra.mobile_sdk.inapp.presentation.InAppWebViewCachePolicy
 import io.maestra.mobile_sdk.inapp.presentation.MaestraView
 import io.maestra.mobile_sdk.inapp.presentation.OnShowInAppOutcome
 import io.maestra.mobile_sdk.inapp.presentation.ShowInAppOutcome
@@ -86,9 +85,6 @@ class WebViewInAppViewHolderTest {
             every { inAppFailureTracker } returns this@WebViewInAppViewHolderTest.inAppFailureTracker
             every { inAppInteractor } returns this@WebViewInAppViewHolderTest.inAppInteractor
             every { inAppMessageManager } returns this@WebViewInAppViewHolderTest.inAppMessageManager
-            every { webViewCachePolicy } returns mockk<InAppWebViewCachePolicy> {
-                every { isCacheEnabled } returns false
-            }
             stubBridgeHelpers(application)
         }
         mockkObject(DbManager)

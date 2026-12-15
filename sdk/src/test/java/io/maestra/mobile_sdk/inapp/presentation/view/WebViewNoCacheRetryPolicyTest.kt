@@ -10,7 +10,7 @@ internal class WebViewNoCacheRetryPolicyTest {
 
     private val trackerUrl = "https://api.example.com/scripts/v1/tracker.js?v=1.0.31"
 
-    private fun policy(cacheEnabled: Boolean = true) = WebViewNoCacheRetryPolicy { cacheEnabled }
+    private fun policy() = WebViewNoCacheRetryPolicy()
 
     @Test
     fun `grants a retry for a script 404 before init`() {
@@ -76,32 +76,5 @@ internal class WebViewNoCacheRetryPolicyTest {
     @Test
     fun `retries on the boundary status 400`() {
         assertTrue(policy().onHttpError(trackerUrl, 400, hasInitialized = false))
-    }
-
-    @Test
-    fun `cache feature off blocks the retry but keeps the telemetry detail`() {
-        val policy = policy(cacheEnabled = false)
-
-        assertFalse(policy.onHttpError(trackerUrl, 404, hasInitialized = false))
-        assertFalse(policy.hasRetried)
-        assertEquals("HTTP 404 for $trackerUrl", policy.lastHttpErrorDetail)
-    }
-
-    @Test
-    fun `cache gate is consulted only when a retry would actually fire`() {
-        var consulted = 0
-        val policy = WebViewNoCacheRetryPolicy {
-            consulted++
-            true
-        }
-
-        policy.onHttpError("https://cdn.test/banner.png", 404, hasInitialized = false)
-        assertEquals(0, consulted)
-
-        policy.onHttpError(trackerUrl, 404, hasInitialized = true)
-        assertEquals(0, consulted)
-
-        policy.onHttpError(trackerUrl, 404, hasInitialized = false)
-        assertEquals(1, consulted)
     }
 }

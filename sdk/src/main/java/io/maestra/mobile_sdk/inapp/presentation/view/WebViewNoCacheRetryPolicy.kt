@@ -19,20 +19,13 @@ import io.maestra.mobile_sdk.inapp.webview.isRecoverableScriptHttpError
  *  - only before the runtime's `init` (after it the page has proven it can boot;
  *    a late lazy-module error must not tear down a live, visible in-app);
  *  - one retry per page load — if the fresh network answer is the same error, the
- *    existing init-timeout path closes the in-app as before;
- *  - the cache feature gate (the latched `MobileSdkShouldCacheInAppWebView` decision the
- *    WebView was created with — no separate retry toggle by design: with the cache off
- *    nothing can be poisoned and a reload would repeat the exact failed request), checked
- *    LAST and only for the retry decision, so [lastHttpErrorDetail] still enriches
- *    timeout telemetry when the cache is off.
+ *    existing init-timeout path closes the in-app as before.
  *
  * Pure logic, JVM-testable (mirrors [WebViewReadyChecker]). Writes are main-confined
  * (WebViewClient callbacks); the fields are @Volatile only because the init-timeout
  * telemetry reads them from the Timer thread.
  */
-internal class WebViewNoCacheRetryPolicy(
-    private val isCacheFeatureEnabled: () -> Boolean
-) {
+internal class WebViewNoCacheRetryPolicy {
 
     /** "HTTP <status> for <url>" of the last script error — telemetry context for the init timeout. */
     @Volatile
@@ -53,7 +46,6 @@ internal class WebViewNoCacheRetryPolicy(
         lastHttpErrorDetail = "HTTP $statusCode for $url"
         if (hasInitialized) return false
         if (hasRetried) return false
-        if (!isCacheFeatureEnabled()) return false
         hasRetried = true
         return true
     }

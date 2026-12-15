@@ -5,7 +5,6 @@ import io.maestra.mobile_sdk.models.operation.response.InAppConfigResponse
 
 internal const val SEND_INAPP_SHOW_ERROR_FEATURE = "MobileSdkShouldSendInAppShowError"
 internal const val PREWARM_INAPP_WEBVIEW_FEATURE = "MobileSdkShouldPrewarmInAppWebView"
-internal const val CACHE_INAPP_WEBVIEW_FEATURE = "MobileSdkShouldCacheInAppWebView"
 
 /** Every toggle is a kill switch: an absent/unknown key defaults to enabled. */
 internal const val FEATURE_TOGGLE_DEFAULT: Boolean = true

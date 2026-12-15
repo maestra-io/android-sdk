@@ -38,7 +38,6 @@ import io.maestra.mobile_sdk.inapp.presentation.view.fromBridgeMessage
 import io.maestra.mobile_sdk.inapp.presentation.view.logBridgeRefusal
 import io.maestra.mobile_sdk.inapp.presentation.view.toBridgeErrorPayload
 import io.maestra.mobile_sdk.inapp.presentation.view.toBridgeJson
-import io.maestra.mobile_sdk.inapp.presentation.InAppWebViewCachePolicy
 import io.maestra.mobile_sdk.inapp.webview.*
 import io.maestra.mobile_sdk.logger.maestraLogE
 import io.maestra.mobile_sdk.logger.maestraLogI
@@ -120,7 +119,6 @@ internal class EmbeddedBlockWebViewHolder(
     private val permissionManager: PermissionManager by maestraInject { permissionManager }
     private val inAppFailureTracker: InAppFailureTracker by maestraInject { inAppFailureTracker }
     private val inAppInteractor: InAppInteractor by maestraInject { inAppInteractor }
-    private val webViewCachePolicy: InAppWebViewCachePolicy by maestraInject { webViewCachePolicy }
     private val appContext by maestraInject { appContext }
     private val timeProvider by maestraInject { timeProvider }
     private val webPageRegistry: MaestraWebPageRegistry by maestraInject { webPageRegistry }
@@ -160,9 +158,7 @@ internal class EmbeddedBlockWebViewHolder(
 
     @Volatile private var isRegisteredForBroadcasts = false
 
-    private val noCacheRetryPolicy: WebViewNoCacheRetryPolicy = WebViewNoCacheRetryPolicy {
-        webViewCachePolicy.isCacheEnabled
-    }
+    private val noCacheRetryPolicy: WebViewNoCacheRetryPolicy = WebViewNoCacheRetryPolicy()
 
     private var hasPageAnswered = false
 
@@ -413,7 +409,7 @@ internal class EmbeddedBlockWebViewHolder(
         val controller = WebViewController.create(
             context = context,
             isDebugEnabled = false,
-            isCacheEnabled = webViewCachePolicy.isCacheEnabled,
+            isCacheEnabled = true,
             log = { message -> maestraLogI("[EmbeddedBlock][WebView] $message") }
         )
         controller.view.layoutParams = FrameLayout.LayoutParams(

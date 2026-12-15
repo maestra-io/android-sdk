@@ -44,7 +44,6 @@ import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runTest
 import org.junit.After
-import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Test
 
@@ -86,7 +85,6 @@ internal class InAppWebViewPrewarmManagerImplTest {
     private lateinit var gatewayManager: GatewayManager
     private lateinit var featureToggleManager: FeatureToggleManager
     private lateinit var mobileConfigSerializationManager: MobileConfigSerializationManager
-    private lateinit var webViewCachePolicy: InAppWebViewCachePolicy
     private val processLifecycleState = MutableStateFlow(Lifecycle.State.STARTED)
     private lateinit var service: InAppWebViewPrewarmManagerImpl
 
@@ -107,10 +105,7 @@ internal class InAppWebViewPrewarmManagerImplTest {
         featureToggleManager = mockk(relaxed = true) {
             every { isEnabled(any()) } returns true
         }
-        // spyk, not a plain instance: lets tests verify the cached config blank is
-        // deserialized only once and shared with the cache policy, not parsed twice.
         mobileConfigSerializationManager = spyk(MobileConfigSerializationManagerImpl(gson = configGson()))
-        webViewCachePolicy = InAppWebViewCachePolicy(mobileConfigSerializationManager)
         service = InAppWebViewPrewarmManagerImpl(
             engine = engine,
             mobileConfigSerializationManager = mobileConfigSerializationManager,
@@ -123,7 +118,6 @@ internal class InAppWebViewPrewarmManagerImplTest {
                 every { hosts(any()) } returns listOf("learned-cdn.example.com")
             },
             featureToggleManager = featureToggleManager,
-            webViewCachePolicy = webViewCachePolicy,
             processLifecycleState = processLifecycleState
         )
     }
@@ -515,16 +509,6 @@ internal class InAppWebViewPrewarmManagerImplTest {
     }
 
     @Test
-    fun `prewarmOnInit primes the cache toggle from its own parse instead of a second deserialize`() {
-        every { MaestraPreferences.inAppConfig } returns cachedConfigJson(prewarmToggle = true, cacheToggle = false)
-
-        service.prewarmOnInit()
-
-        assertEquals(false, webViewCachePolicy.isCacheEnabled)
-        verify(exactly = 1) { mobileConfigSerializationManager.deserializeToConfigDtoBlank(any()) }
-    }
-
-    @Test
     fun `no-cache retry restarts the settle budget so the healing load gets its own 30s`() = runTest {
         every { Maestra.maestraScope } returns CoroutineScope(UnconfinedTestDispatcher(testScheduler))
         // The page never goes idle (entry count keeps growing) -> only the hard cap releases.
@@ -548,15 +532,6 @@ internal class InAppWebViewPrewarmManagerImplTest {
         verify(exactly = 0) { engine.release() }
         advanceTimeBy(2_000)
         verify(exactly = 1) { engine.release() }
-    }
-
-    @Test
-    fun `prewarmOnInit primes the cache toggle even when the prewarm toggle is off`() {
-        every { MaestraPreferences.inAppConfig } returns cachedConfigJson(prewarmToggle = false, cacheToggle = false)
-
-        service.prewarmOnInit()
-
-        assertEquals(false, webViewCachePolicy.isCacheEnabled)
     }
 
     @Test
@@ -676,10 +651,9 @@ internal class InAppWebViewPrewarmManagerImplTest {
         )
         .create()
 
-    private fun cachedConfigJson(prewarmToggle: Boolean? = null, cacheToggle: Boolean? = null): String {
+    private fun cachedConfigJson(prewarmToggle: Boolean? = null): String {
         val toggles = listOfNotNull(
-            prewarmToggle?.let { "\"MobileSdkShouldPrewarmInAppWebView\": $it" },
-            cacheToggle?.let { "\"MobileSdkShouldCacheInAppWebView\": $it" }
+            prewarmToggle?.let { "\"MobileSdkShouldPrewarmInAppWebView\": $it" }
         )
         val settings = toggles.takeIf { it.isNotEmpty() }
             ?.let { ", \"settings\": { \"featureToggles\": { ${it.joinToString(", ")} } }" }

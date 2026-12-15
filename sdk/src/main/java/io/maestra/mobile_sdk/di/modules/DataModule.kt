@@ -28,7 +28,6 @@ import io.maestra.mobile_sdk.inapp.domain.interfaces.managers.MobileConfigSerial
 import io.maestra.mobile_sdk.inapp.domain.interfaces.repositories.*
 import io.maestra.mobile_sdk.inapp.domain.interfaces.validators.InAppValidator
 import io.maestra.mobile_sdk.inapp.presentation.InAppMessageDelayedManager
-import io.maestra.mobile_sdk.inapp.presentation.InAppWebViewCachePolicy
 import io.maestra.mobile_sdk.inapp.presentation.InAppWebViewPrewarmManager
 import io.maestra.mobile_sdk.inapp.presentation.InAppWebViewPrewarmManagerImpl
 import io.maestra.mobile_sdk.inapp.presentation.MaestraNotificationManager
@@ -155,16 +154,12 @@ internal fun DataModule(
         )
     }
 
-    override val webViewCachePolicy: InAppWebViewCachePolicy by lazy {
-        InAppWebViewCachePolicy(mobileConfigSerializationManager)
-    }
-
     override val inAppWebViewPrewarmManager: InAppWebViewPrewarmManager by lazy {
         InAppWebViewPrewarmManagerImpl(
             engine = InAppWebViewPrewarmEngine(
                 appContext = appContext,
                 log = { message -> maestraLogI("[WebView] Prewarm: $message") },
-                isCacheEnabled = { webViewCachePolicy.isCacheEnabled }
+                isCacheEnabled = { true }
             ),
             mobileConfigSerializationManager = mobileConfigSerializationManager,
             // Lazy on purpose: this service is resolved on the main thread during SDK init
@@ -175,7 +170,6 @@ internal fun DataModule(
             webViewLayerValidator = webViewLayerValidator,
             learnedHostsStore = InAppWebViewLearnedHostsStore(),
             featureToggleManager = featureToggleManager,
-            webViewCachePolicy = webViewCachePolicy,
             processLifecycleState = ProcessLifecycleOwner.get().lifecycle.currentStateFlow
         )
     }
