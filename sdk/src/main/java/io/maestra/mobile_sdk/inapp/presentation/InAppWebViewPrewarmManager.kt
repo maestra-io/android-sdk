@@ -6,11 +6,8 @@ import io.maestra.mobile_sdk.Maestra
 import io.maestra.mobile_sdk.annotations.InternalMaestraApi
 import io.maestra.mobile_sdk.inapp.data.dto.BackgroundDto
 import io.maestra.mobile_sdk.inapp.data.dto.PayloadDto
-import io.maestra.mobile_sdk.inapp.data.managers.FEATURE_TOGGLE_DEFAULT
 import io.maestra.mobile_sdk.inapp.data.managers.InAppWebViewLearnedHostsStore
-import io.maestra.mobile_sdk.inapp.data.managers.PREWARM_INAPP_WEBVIEW_FEATURE
 import io.maestra.mobile_sdk.inapp.data.validators.WebViewLayerValidator
-import io.maestra.mobile_sdk.inapp.domain.interfaces.managers.FeatureToggleManager
 import io.maestra.mobile_sdk.inapp.domain.interfaces.managers.MobileConfigSerializationManager
 import io.maestra.mobile_sdk.inapp.domain.interfaces.validators.InAppValidator
 import io.maestra.mobile_sdk.inapp.domain.models.InAppConfig
@@ -27,7 +24,6 @@ import io.maestra.mobile_sdk.managers.DbManager
 import io.maestra.mobile_sdk.managers.GatewayManager
 import io.maestra.mobile_sdk.models.Configuration
 import io.maestra.mobile_sdk.models.getShortUserAgent
-import io.maestra.mobile_sdk.models.operation.response.InAppConfigResponseBlank
 import io.maestra.mobile_sdk.repository.MaestraPreferences
 import io.maestra.mobile_sdk.utils.loggingRunCatching
 import io.maestra.mobile_sdk.utils.loggingRunCatchingSuspending
@@ -101,7 +97,6 @@ internal class InAppWebViewPrewarmManagerImpl(
     private val inAppValidator: InAppValidator,
     private val webViewLayerValidator: WebViewLayerValidator,
     private val learnedHostsStore: InAppWebViewLearnedHostsStore,
-    private val featureToggleManager: FeatureToggleManager,
     private val webViewCachePolicy: InAppWebViewCachePolicy,
     private val processLifecycleState: StateFlow<Lifecycle.State>
 ) : InAppWebViewPrewarmManager {
@@ -165,13 +160,6 @@ internal class InAppWebViewPrewarmManagerImpl(
     }
 
     override fun prewarmResources(config: InAppConfig) {
-        // A fresh config that turns the toggle off also kills a stage-1 instance started
-        // under the previous launch's config.
-        if (!featureToggleManager.isEnabled(PREWARM_INAPP_WEBVIEW_FEATURE)) {
-            maestraLogI("[WebView] Prewarm: feature toggle is off, releasing warm WebView")
-            releaseWarmWebView()
-            return
-        }
         val layers = config.inApps
             .flatMap { inApp -> inApp.form.variants }
             .filterIsInstance<InAppType.WebView>()
@@ -393,10 +381,6 @@ internal class InAppWebViewPrewarmManagerImpl(
 
     /**
      * Light parse of the cached config: only webview layer urls, no targeting checks.
-     *
-     * The toggle is read from THIS cached config, not [featureToggleManager]: stage 1 races
-     * the fresh config download, so the manager may still hold last launch's (or no) state
-     * when this runs.
      */
     private fun webViewLayers(configString: String): List<InAppWebViewPrewarmLayer> {
         val configBlank = mobileConfigSerializationManager.deserializeToConfigDtoBlank(configString)
@@ -404,10 +388,6 @@ internal class InAppWebViewPrewarmManagerImpl(
         // Shares this parse with the cache toggle instead of it deserializing the same
         // cached config a second time; a no-op once the toggle has already latched.
         webViewCachePolicy.prime(configBlank)
-        if (!isPrewarmEnabled(configBlank)) {
-            maestraLogI("[WebView] Prewarm: feature toggle is off in the cached config, skipping head start")
-            return emptyList()
-        }
         return configBlank.inApps.orEmpty()
             // Same version gate as the real pipeline: in-apps for other SDK versions may
             // carry form formats this version cannot even deserialize.
@@ -428,9 +408,6 @@ internal class InAppWebViewPrewarmManagerImpl(
             .map { layerDto -> InAppWebViewPrewarmLayer(baseUrl = layerDto.baseUrl, contentUrl = layerDto.contentUrl) }
             .toList()
     }
-
-    private fun isPrewarmEnabled(configBlank: InAppConfigResponseBlank): Boolean =
-        configBlank.settings?.featureToggles?.toggles?.get(PREWARM_INAPP_WEBVIEW_FEATURE) ?: FEATURE_TOGGLE_DEFAULT
 
     /**
      * `evaluateJavascript` returns the JS value JSON-encoded; the probe returns a string
