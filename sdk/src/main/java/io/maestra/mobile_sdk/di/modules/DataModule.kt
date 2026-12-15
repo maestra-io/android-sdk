@@ -174,7 +174,6 @@ internal fun DataModule(
             inAppValidator = inAppValidator,
             webViewLayerValidator = webViewLayerValidator,
             learnedHostsStore = InAppWebViewLearnedHostsStore(),
-            featureToggleManager = featureToggleManager,
             webViewCachePolicy = webViewCachePolicy,
             processLifecycleState = ProcessLifecycleOwner.get().lifecycle.currentStateFlow
         )

@@ -8,9 +8,7 @@ import io.maestra.mobile_sdk.inapp.data.dto.BackgroundDto
 import io.maestra.mobile_sdk.inapp.data.dto.PayloadBlankDto
 import io.maestra.mobile_sdk.inapp.data.dto.PayloadDto
 import io.maestra.mobile_sdk.inapp.data.managers.MobileConfigSerializationManagerImpl
-import io.maestra.mobile_sdk.inapp.data.managers.PREWARM_INAPP_WEBVIEW_FEATURE
 import io.maestra.mobile_sdk.inapp.data.validators.WebViewLayerValidator
-import io.maestra.mobile_sdk.inapp.domain.interfaces.managers.FeatureToggleManager
 import io.maestra.mobile_sdk.inapp.domain.interfaces.managers.MobileConfigSerializationManager
 import io.maestra.mobile_sdk.inapp.domain.models.Form
 import io.maestra.mobile_sdk.inapp.domain.models.InAppConfig
@@ -84,7 +82,6 @@ internal class InAppWebViewPrewarmManagerImplTest {
 
     private lateinit var engine: InAppWebViewPrewarmEngine
     private lateinit var gatewayManager: GatewayManager
-    private lateinit var featureToggleManager: FeatureToggleManager
     private lateinit var mobileConfigSerializationManager: MobileConfigSerializationManager
     private lateinit var webViewCachePolicy: InAppWebViewCachePolicy
     private val processLifecycleState = MutableStateFlow(Lifecycle.State.STARTED)
@@ -104,9 +101,6 @@ internal class InAppWebViewPrewarmManagerImplTest {
         engine = mockk(relaxed = true)
         gatewayManager = mockk(relaxed = true)
         coEvery { gatewayManager.fetchWebViewContent(any()) } returns "<html></html>"
-        featureToggleManager = mockk(relaxed = true) {
-            every { isEnabled(any()) } returns true
-        }
         // spyk, not a plain instance: lets tests verify the cached config blank is
         // deserialized only once and shared with the cache policy, not parsed twice.
         mobileConfigSerializationManager = spyk(MobileConfigSerializationManagerImpl(gson = configGson()))
@@ -122,7 +116,6 @@ internal class InAppWebViewPrewarmManagerImplTest {
             learnedHostsStore = mockk(relaxed = true) {
                 every { hosts(any()) } returns listOf("learned-cdn.example.com")
             },
-            featureToggleManager = featureToggleManager,
             webViewCachePolicy = webViewCachePolicy,
             processLifecycleState = processLifecycleState
         )
@@ -339,36 +332,6 @@ internal class InAppWebViewPrewarmManagerImplTest {
     }
 
     @Test
-    fun `prewarmResources releases warm webview and skips warming when the feature toggle is off`() {
-        every { featureToggleManager.isEnabled(PREWARM_INAPP_WEBVIEW_FEATURE) } returns false
-
-        service.prewarmResources(configWith(webViewInApp))
-
-        verify(exactly = 1) { engine.release() }
-        verify(exactly = 0) { engine.loadPreconnectPage(any(), any(), any()) }
-        verify(exactly = 0) { engine.loadContentPage(any(), any(), any()) }
-        coVerify(exactly = 0) { gatewayManager.fetchWebViewContent(any()) }
-    }
-
-    @Test
-    fun `prewarmResources warms normally once the feature toggle turns back on`() {
-        every { featureToggleManager.isEnabled(PREWARM_INAPP_WEBVIEW_FEATURE) } returns false
-        service.prewarmResources(configWith(webViewInApp))
-        verify(exactly = 0) { engine.loadContentPage(any(), any(), any()) }
-
-        every { featureToggleManager.isEnabled(PREWARM_INAPP_WEBVIEW_FEATURE) } returns true
-        service.prewarmResources(configWith(webViewInApp))
-
-        verify(exactly = 1) {
-            engine.loadContentPage(
-                any(),
-                "https://inapp.local/popup?prewarm=1&endpointId=Test.Endpoint&deviceUuid=test-device-uuid",
-                any()
-            )
-        }
-    }
-
-    @Test
     fun `real show preempts prewarm terminally and blocks later attempts`() {
         service.onRealShowWillStart()
         service.prewarmResources(configWith(webViewInApp))
@@ -496,27 +459,8 @@ internal class InAppWebViewPrewarmManagerImplTest {
     }
 
     @Test
-    fun `prewarmOnInit does nothing when the cached config disables the feature toggle`() {
-        every { MaestraPreferences.inAppConfig } returns cachedConfigJson(prewarmToggle = false)
-
-        service.prewarmOnInit()
-
-        verify(exactly = 0) { engine.loadPreconnectPage(any(), any(), any()) }
-        verify(exactly = 0) { engine.loadContentPage(any(), any(), any()) }
-    }
-
-    @Test
-    fun `prewarmOnInit warms when the cached config explicitly enables the feature toggle`() {
-        every { MaestraPreferences.inAppConfig } returns cachedConfigJson(prewarmToggle = true)
-
-        service.prewarmOnInit()
-
-        verify(exactly = 1) { engine.loadPreconnectPage(any(), "https://inapp.local/popup", any()) }
-    }
-
-    @Test
     fun `prewarmOnInit primes the cache toggle from its own parse instead of a second deserialize`() {
-        every { MaestraPreferences.inAppConfig } returns cachedConfigJson(prewarmToggle = true, cacheToggle = false)
+        every { MaestraPreferences.inAppConfig } returns cachedConfigJson(cacheToggle = false)
 
         service.prewarmOnInit()
 
@@ -548,15 +492,6 @@ internal class InAppWebViewPrewarmManagerImplTest {
         verify(exactly = 0) { engine.release() }
         advanceTimeBy(2_000)
         verify(exactly = 1) { engine.release() }
-    }
-
-    @Test
-    fun `prewarmOnInit primes the cache toggle even when the prewarm toggle is off`() {
-        every { MaestraPreferences.inAppConfig } returns cachedConfigJson(prewarmToggle = false, cacheToggle = false)
-
-        service.prewarmOnInit()
-
-        assertEquals(false, webViewCachePolicy.isCacheEnabled)
     }
 
     @Test
@@ -676,9 +611,8 @@ internal class InAppWebViewPrewarmManagerImplTest {
         )
         .create()
 
-    private fun cachedConfigJson(prewarmToggle: Boolean? = null, cacheToggle: Boolean? = null): String {
+    private fun cachedConfigJson(cacheToggle: Boolean? = null): String {
         val toggles = listOfNotNull(
-            prewarmToggle?.let { "\"MobileSdkShouldPrewarmInAppWebView\": $it" },
             cacheToggle?.let { "\"MobileSdkShouldCacheInAppWebView\": $it" }
         )
         val settings = toggles.takeIf { it.isNotEmpty() }
